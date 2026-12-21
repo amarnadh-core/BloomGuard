@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Account from './components/Account';
 import Orders from './components/Orders';
 import Catalogue from './components/Catalogue';
@@ -21,9 +21,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const crops = ['Tomato', 'Chilli', 'Brinjal', 'Cucumber', 'Cotton', 'Mango'];
 const pests = ['Two-spotted spider mite', 'Fruit borer', 'Aphid', 'Fruit fly', 'Whitefly'];
 const environments = ['Open field', 'Polyhouse', 'Greenhouse'];
-function Basket({ items, onClose, onChange, onCheckout }) {
+function Basket({ items, onClose, onChange, onCheckout, saving, notice }) {
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  return <Dialog onClose={onClose} label="Shopping basket"><aside className="basket"><div className="basket-head"><div><div className="eyebrow">YOUR BASKET</div><h2>{items.length} line item{items.length === 1 ? '' : 's'}</h2></div><button className="close-btn" aria-label="Close basket" onClick={onClose}>×</button></div>{items.length === 0 ? <div className="empty-basket"><p>Your basket is empty.</p><button className="primary-btn" onClick={onClose}>Continue shopping</button></div> : <><div className="basket-items">{items.map((item) => <div className="basket-item" key={item._id}><div><strong>{item.name}</strong><span>{item.supplier} · {item.packLabel}</span>{item.unavailable && <p role="alert">Offer unavailable — remove this item.</p>}<button aria-label={`Remove ${item.name} from basket`} onClick={() => onChange(item._id, 0)}>Remove</button></div><div className="quantity"><button aria-label={`Decrease packs of ${item.name}`} onClick={() => onChange(item._id, item.quantity <= item.minOrderQuantity ? 0 : item.quantity - 1)}>-</button><span>{item.quantity}</span><button aria-label={`Increase packs of ${item.name}`} onClick={() => onChange(item._id, item.quantity + 1)}>+</button></div><b>₹{(item.price * item.quantity).toLocaleString('en-IN')}</b></div>)}</div><div className="basket-total"><span>Total</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><button className="primary-btn checkout-btn" disabled={items.some(item => item.unavailable)} onClick={onCheckout}>Continue to checkout <span>→</span></button></>}</aside></Dialog>;
+  return <Dialog onClose={onClose} label="Shopping basket"><aside className="basket"><div className="basket-head"><div><div className="eyebrow">YOUR BASKET</div><h2>{items.length} line item{items.length === 1 ? '' : 's'}</h2></div><button className="close-btn" aria-label="Close basket" onClick={onClose}>×</button></div>{notice && <p role="status">{notice}</p>}{items.length === 0 ? <div className="empty-basket"><p>Your basket is empty.</p><button className="primary-btn" onClick={onClose}>Continue shopping</button></div> : <><div className="basket-items">{items.map((item) => <div className="basket-item" key={item._id}><div><strong>{item.name}</strong><span>{item.supplier} · {item.packLabel}</span>{item.unavailable && <p role="alert">Offer unavailable — remove this item.</p>}<button aria-label={`Remove ${item.name} from basket`} onClick={() => onChange(item._id, 0)}>Remove</button></div><div className="quantity"><button aria-label={`Decrease packs of ${item.name}`} onClick={() => onChange(item._id, current => current && current.quantity > current.minOrderQuantity ? current.quantity - 1 : 0)}>-</button><span>{item.quantity}</span><button aria-label={`Increase packs of ${item.name}`} onClick={() => onChange(item._id, current => current ? current.quantity + 1 : item.minOrderQuantity, item)}>+</button></div><b>₹{(item.price * item.quantity).toLocaleString('en-IN')}</b></div>)}</div><div className="basket-total"><span>Total</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><button className="primary-btn checkout-btn" disabled={saving || items.some(item => item.unavailable)} onClick={onCheckout}>{saving ? 'Saving basket…' : 'Continue to checkout'} <span>→</span></button></>}</aside></Dialog>;
 }
 
 export default function Home() {
@@ -38,7 +38,10 @@ export default function Home() {
   const [unit, setUnit] = useState('sq m');
   const [result, setResult] = useState(null);
   const [advisoryLoading, setAdvisoryLoading] = useState(false);
-  const [cart, setCart] = useState([]);
+  const [cart, renderCart] = useState([]);
+  const cartRef = useRef([]);
+  const pending = useRef(new Map());
+  const sessionRef = useRef(null);
   const [basketOpen, setBasketOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(null);
   const [notice, setNotice] = useState('');
@@ -75,29 +78,82 @@ export default function Home() {
     return payload;
   }
   async function startSession(value) {
+    sessionRef.current = value;
+    pending.current.clear();
+    setCartBusy(false);
     if (!value) { window.localStorage.removeItem('nectar-token'); setSession(null); setCart([]); setOrdersOpen(null); return; }
     window.localStorage.setItem('nectar-token', value.token);
-    setSession(value);
-    try { setCart(value.user.role === 'CUSTOMER' ? (await cartRequest('', {}, value.token)).data : []); }
-    catch (error) { notify(error.message); }
+    try {
+      const items = value.user.role === 'CUSTOMER' ? (await cartRequest('', {}, value.token)).data : [];
+      if (sessionRef.current === value) { setCart(items); setSession(value); }
+    } catch (error) {
+      if (sessionRef.current === value) notify(error.message);
+    }
   }
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   function notify(message) { setNotice(message); window.setTimeout(() => setNotice(''), 2200); }
-  async function addToCart(product) {
-    if (!session) { notify('Please sign in before adding products.'); return; }
-    const current = cart.find(item => item._id === product._id);
-    await changeQuantity(product._id, current ? current.quantity + 1 : product.minOrderQuantity);
+  function setCart(items) {
+    cartRef.current = items;
+    renderCart(items);
   }
-  async function changeQuantity(id, quantity) {
-    if (cartBusy) return;
+
+  function setLine(id, line) {
+    const items = cartRef.current;
+    setCart(!line ? items.filter(item => item._id !== id) :
+      items.some(item => item._id === id) ? items.map(item => item._id === id ? line : item) : [...items, line]);
+  }
+
+  function addToCart(offer, product) {
+    changeQuantity(offer._id, item => item ? item.quantity + 1 : offer.minOrderQuantity,
+      { ...offer, productId: product._id, name: product.name });
+  }
+
+  async function changeQuantity(id, update, details) {
+    if (session?.user.role !== 'CUSTOMER' || sessionRef.current !== session) {
+      notify('Please sign in with a customer account to update your basket.');
+      return;
+    }
+    const current = cartRef.current.find(item => item._id === id);
+    const quantity = typeof update === 'function' ? update(current) : update;
+    const line = current || details;
+    if (quantity && (!line || line.unavailable || quantity > Math.min(line.availablePacks, 999))) {
+      notify('This quantity is currently unavailable.');
+      return;
+    }
+    let job = pending.current.get(id);
+    setLine(id, quantity ? { ...line, quantity } : null);
+    if (job) {
+      job.quantity = quantity;
+      return;
+    }
+    job = { quantity, saved: current };
+    pending.current.set(id, job);
     setCartBusy(true);
     try {
-      await cartRequest(`/items/${id}`, { method: 'PUT', body: JSON.stringify({ quantity }) });
-      setCart((await cartRequest()).data);
-    } catch (error) { notify(error.message); }
-    finally { setCartBusy(false); }
+      while (pending.current.get(id) === job) {
+        const requested = job.quantity;
+        const { data } = await cartRequest(`/items/${id}`, {
+          method: 'PUT', body: JSON.stringify({ quantity: requested })
+        }, session.token);
+        if (pending.current.get(id) !== job) return;
+        job.saved = data;
+        if (job.quantity !== requested) continue;
+        setLine(id, data);
+        break;
+      }
+    } catch (error) {
+      if (pending.current.get(id) === job) {
+        setLine(id, job.saved);
+        notify(error.message);
+      }
+    } finally {
+      if (pending.current.get(id) === job) {
+        pending.current.delete(id);
+        setCartBusy(pending.current.size > 0);
+      }
+    }
   }
 
   async function runAdvisory(event) {
@@ -127,13 +183,13 @@ export default function Home() {
         <div className="form-step"><label htmlFor="grower-environment"><span>03</span> Where is it growing?</label><select id="grower-environment" value={environment} onChange={e => setEnvironment(e.target.value)}>{environments.map(x => <option key={x}>{x}</option>)}</select></div>
         <div className="form-step"><label htmlFor="grower-area"><span>04</span> How much cultivated area?</label><div className="area-input"><input id="grower-area" type="number" min="1" required value={area} onChange={e => setArea(e.target.value)} /><select aria-label="Cultivated area unit" value={unit} onChange={e => setUnit(e.target.value)}><option>sq m</option><option>acre</option><option>hectare</option></select></div></div>
         <button className="primary-btn advisory-btn" disabled={advisoryLoading}>{advisoryLoading ? 'Finding an approved match…' : 'Find my recommendation'} <Arrow /></button><p className="form-footnote">Based on expert-reviewed records. Availability is checked separately.</p>
-        {result && <div className={`advisory-result ${result.status === 'MATCH' ? 'match' : 'no-match'}`} role="status"><div><strong>{result.status === 'MATCH' ? 'Your approved matches' : result.status === 'NO_MATCH' ? 'No approved match just yet' : 'We couldn’t check that combination'}</strong>{result.status === 'MATCH' ? result.recommendations.map(item => <section key={`${item.ruleId}-${item.offerId}`}><h3>{item.productName}</h3><p>{item.supplier} · {item.quantity} packs</p><p>{item.explanation}</p><p>{item.calculation}</p><p>Source: {item.source} · Expert: {item.expert} · Revision {item.revision}</p><button type="button" disabled={item.availablePacks < item.quantity || cartBusy} onClick={() => { if (!session) { notify('Please sign in first.'); return; } changeQuantity(item.offerId, item.quantity); }}>Set this offer in basket to {item.quantity} packs</button></section>) : <p>{result.explanation}</p>}</div></div>}
+        {result && <div className={`advisory-result ${result.status === 'MATCH' ? 'match' : 'no-match'}`} role="status"><div><strong>{result.status === 'MATCH' ? 'Your approved matches' : result.status === 'NO_MATCH' ? 'No approved match just yet' : 'We couldn’t check that combination'}</strong>{result.status === 'MATCH' ? result.recommendations.map(item => <section key={`${item.ruleId}-${item.offerId}`}><h3>{item.productName}</h3><p>{item.supplier} · {item.quantity} packs</p><p>{item.explanation}</p><p>{item.calculation}</p><p>Source: {item.source} · Expert: {item.expert} · Revision {item.revision}</p><button type="button" disabled={item.availablePacks < item.quantity} onClick={() => { if (!session) { notify('Please sign in first.'); return; } changeQuantity(item.offerId, item.quantity, { ...item, _id: item.offerId, name: item.productName }); }}>Set this offer in basket to {item.quantity} packs</button></section>) : <p>{result.explanation}</p>}</div></div>}
       </form>
     </section>
     <section className="field-notes-banner" data-reveal><div className="field-note-art" aria-hidden="true"><span>✳</span><span>↗</span></div><div><div className="eyebrow">A GROWING UNDERSTANDING</div><h2>Good growing starts<br />with <i>knowing.</i></h2><p>Explore the guides and questions in our learning centre.</p><a className="primary-btn light-btn" href="/learn">Explore field notes <Arrow /></a></div><div className="banner-side-note">OBSERVE.<br />UNDERSTAND.<br />GROW.</div></section>
     <footer className="site-footer"><div><Brand /><p>Small allies. Stronger fields.</p></div><div className="footer-links"><a href="#shop">The collection</a><a href="#advisory">Find your solution</a><a href="/learn">Field notes ↗</a></div><div className="footer-bottom"><span>© BloomGuard</span><span>Growing thoughtfully, together.</span><a href="#top">Back to top ↑</a></div></footer>
-    {basketOpen && <Basket items={cart} onClose={() => setBasketOpen(false)} onChange={changeQuantity} onCheckout={() => { if (!session) { notify('Please sign in first.'); return; } setBasketOpen(false); setOrdersOpen('checkout'); }} />}
-    {ordersOpen && session && <Orders api={API_URL} token={session.token} checkout={ordersOpen === 'checkout'} onClose={() => setOrdersOpen(null)} onCreated={async () => { setCart((await cartRequest()).data); setOrdersOpen('history'); notify('Unpaid order created. Payment is pending.'); }} />}
-    {notice && <div className="toast" role="status"><span aria-hidden="true">i</span>{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
+    {basketOpen && <Basket items={cart} saving={cartBusy} notice={notice} onClose={() => setBasketOpen(false)} onChange={changeQuantity} onCheckout={() => { if (pending.current.size) return; if (!session) { notify('Please sign in first.'); return; } setBasketOpen(false); setOrdersOpen('checkout'); }} />}
+    {ordersOpen && session && <Orders api={API_URL} token={session.token} checkout={ordersOpen === 'checkout'} onClose={() => setOrdersOpen(null)} onCreated={async () => { const items = (await cartRequest()).data; if (sessionRef.current !== session) return; setCart(items); setOrdersOpen('history'); notify('Unpaid order created. Payment is pending.'); }} />}
+    {notice && !basketOpen && <div className="toast" role="status"><span aria-hidden="true">i</span>{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
   </main>;
 }
