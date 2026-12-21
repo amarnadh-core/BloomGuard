@@ -26,6 +26,9 @@ coverage/
 playwright-report/
 test-results/
 
+# Local project documentation
+/docs/
+
 # Local editor and operating system files
 .idea/
 *.swp
