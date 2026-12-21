@@ -1,0 +1,130 @@
+# Nectar & Nymph — Precision Pollination Platform
+
+MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Store PRD.
+
+## Stack
+
+- `web/`: Next.js + React responsive storefront and advisory UI
+- `server/`: Node.js + Express API with Mongoose/MongoDB integration
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+The storefront runs at `http://localhost:3000`; the API runs at `http://localhost:4000`.
+Copy `server/.env.example` to `server/.env` when MongoDB is available.
+Copy `web/.env.example` to `web/.env.local` if the API is not running on port 4000.
+
+Seed the MongoDB catalogue after configuring `server/.env`:
+
+```bash
+npm run seed --workspace server
+```
+
+## Implemented workflows
+
+- Mobile-responsive landing page and product catalogue for the three MVP categories
+- Crop/pest/environment/area advisory flow with a deterministic match and strict `NO_MATCH` fallback
+- Product filtering and supplier-offer comparison
+- Express health, product, and advisory endpoints
+- Separate canonical products and supplier offers, with offer-owned batches
+- MongoDB catalogue with supplier approval checks and explicit service-unavailable errors
+- Account-owned MongoDB carts with offer quantities and unpaid checkout
+- Customer registration/login with signed JWT sessions and backend-enforced role checks
+
+## Customer accounts and carts
+
+Use **Sign in / Register** in the storefront header. Signed-in customers can add products, change quantities, and remove items by decreasing the quantity to zero. Carts are stored in MongoDB and reloaded after sign-in. Signing out clears the displayed cart without deleting the saved cart.
+
+The cart API derives ownership from the authenticated session. It validates offer IDs and integer quantities (0 to 999), minimum order quantities, current supplier eligibility and unexpired stock. Prices come from the selected offer. Quantity zero removes even an inactive/missing offer. Account and cart operations return a service-unavailable response while a configured database is disconnected.
+
+Run `node src/verify-cart.js` from `server/` to verify registration, login, cart ownership, persistence after database reconnect, removal, validation, and admin denial against the configured MongoDB. This creates and removes only its own temporary verification records.
+
+Development uses `web/.next-dev`; production builds use `web/.next`. Restart the development process after changing this configuration.
+
+## Delivery and orders
+
+After signing in, use **My orders / Addresses** to create, edit or remove delivery addresses and view saved orders. Use **Continue to checkout** in the basket, select a saved address, then **Create unpaid order**.
+
+Orders snapshot the delivery address, selected offer ID, canonical product ID, pack conversion and current offer price (integer paise), group items by supplier ID, and start in `PENDING_PAYMENT`. Creating the order and clearing the cart happen in one MongoDB transaction. An owner-scoped idempotency key protects checkout retries. Address and order access is restricted to the authenticated owner. The history shows the latest 100 orders and each supplier's items and subtotal. Existing historical snapshots are not rewritten by offer migration or price edits.
+
+Checkout rejects unavailable products/offers and insufficient unexpired offer stock, including the offer's `minShelfLifeDays` buffer. Stock is not reserved, deducted or assigned to an order batch until payment handling is implemented. Shipping and tax rules are still pending configuration; amounts shown are product subtotals.
+
+Run `node src/verify-orders.js` from `server/` for the Atlas integration checks. It creates temporary users, products, addresses, carts and orders, then removes only those verification records.
+
+## Admin catalogue and inventory
+
+Register the intended admin account through the storefront, then run from `server/`:
+
+```powershell
+npm run admin -- your-registered-email@example.com
+```
+
+The command grants the admin role to that existing active account. Sign out and back in, then use **Admin dashboard** or visit `/admin`. No public endpoint grants admin roles.
+
+The dashboard manages canonical product identity, output unit and publication state. **Supplier offers and inventory** (`/admin/offers`) manages supplier, price, pack label, units per pack, MOQ, shelf-life buffer, batches, stock and expiry (UTC). Products/offers are deactivated rather than deleted. Product, offer and batch changes commit with before/after audit entries in one transaction. Version checks reject stale edits; use Reload before retrying. Supplier and product identity cannot be reassigned on an existing offer. Category/output units are protected once dependent offers or active rules exist. Lists show up to 200 products, 500 offers and 100 audit entries.
+
+Run `node src/verify-admin.js` from `server/` to test permissions, product/batch updates, validation, concurrency conflicts and audit behavior with temporary records.
+
+## Supplier review
+
+Open **Suppliers and authorisations** from the admin dashboard (`/admin/suppliers`). Names are immutable and case-insensitively unique. Offers select suppliers by ID. Record each authorisation's title, reference, category, expiry and review decision; supporting documents are reviewed outside this form (file uploads are not implemented).
+
+Verify a supplier only after review. An active offer requires an active canonical product, a nonempty output unit, explicit positive units per pack, `VERIFIED` supplier status and a current `APPROVED` authorisation covering the category. Suspension or document expiry hides that supplier's offers on the next catalogue/advisory request and blocks cart additions and checkout. Other eligible offers for the same product remain available.
+
+Supplier creation and review save audit records in the same transaction; version checks prevent stale reviews. This is an operational review gate, not a determination of legally required licence types. Category-specific statutory document requirements remain subject to legal sign-off. Additional category-specific quality fields remain pending.
+
+Run `node src/verify-suppliers.js` from `server/` for supplier permission, category, expiry, suspension, publication and audit tests with temporary records.
+
+## Advisory rules and dosage
+
+Use **Admin → Advisory rules** (`/admin/advisory`) to create a draft for a crop, pest, environment and canonical product. Enter the approved biological output units per square metre, unit name (matching the product), explanation, source and expert reviewer. Pack conversion is taken independently from each supplier offer, not from a rule-level pack size. Compatibility and dosage currently share a versioned record; separate compatibility/reference-data governance remains future work.
+
+Only an admin can activate or retire a rule. Activation records the approving account/time and replaces the active revision for that combination, preserving old revisions and audited changes. Input rates are never seeded as validated agronomic data. The previously hardcoded sample rate has been removed.
+
+Public recommendation requests read active records from MongoDB, match the exact crop/pest/environment (case-insensitive crop and pest), and check product/offer/supplier eligibility. Areas support `sq m`, `acre` and `hectare`; quantities use `max(offer MOQ, ceil(areaSqM * outputUnitsPerSqM / offer unitsPerPack))`. Responses include offer ID, supplier, pack conversion, required packs, MOQ, source, reviewer, revision and calculation. No approved eligible match returns `NO_MATCH`; storage failure returns 503. Approval does not guarantee stock availability; checkout rechecks inventory.
+
+Run `node src/verify-advisory.js` from `server/` for approval, revision, conversion, rounding, eligibility and audit checks. It uses explicitly labelled software-test data and removes its own records.
+
+## Educational content and order overview
+
+Admins can create articles and FAQs at `/admin/content`, save drafts, edit with version checks, and publish/unpublish. Changes and their audit entries share a transaction. Body and source fields render as plain text; HTML is never executed. `/learn` and `GET /api/v1/content` show only published records (latest 100). The admin list shows the latest 200 records. No agronomic content is pre-published.
+
+`/admin/orders` shows the latest 100 orders with delivery details, supplier splits, quantities, status and product subtotals. This endpoint is admin-only.
+
+Run `node src/verify-content.js` from `server/` to verify content and order permissions, draft exclusion, publishing/unpublishing, stale-edit handling and audit records with temporary test data.
+
+## Cancellation, tracking and quality reports
+
+Customers can cancel their own `PENDING_PAYMENT` orders from order history with a reason. All supplier splits become `CANCELLED`; retries return the cancelled record without another audit entry. No stock is restored because unpaid orders do not deduct or reserve stock. Cancelled orders remain in history. Paid-order cancellation remains outside this workflow.
+
+At `/admin/orders`, shipment transitions are `CONFIRMED → PACKED → SHIPPED → DELIVERED`. Every item must already have an allocated batch; pending-payment and cancelled orders are blocked. Shipping requires carrier and tracking number. Shipment timestamps and aggregate order states (including partial shipment) are maintained transactionally with audit records and version checks. Customers see carrier, tracking number, delivery time and allocated batch in history. There is no courier API integration.
+
+Delivered shipments support one quality report per order item with description and optional evidence reference (file uploads are not implemented). Reports snapshot the actual order batch and category. `ARRIVED_DEAD` is limited to Predator Mites and Trichogramma Cards; `DEFECTIVE_LURE_OR_TRAP` is limited to Pheromone Traps. All categories support transit damage and expired-on-arrival reports. Ownership and delivery status are checked server-side.
+
+Admins review reports at the bottom of `/admin/orders`, progress to `UNDER_REVIEW` or `RESOLVED`, and record notes and an outcome: replacement recommended, refund recommended, or rejected. These are review decisions only; no money is transferred and no replacement order is generated. Claim windows/refund policies remain unconfigured. Customer history displays the report and review outcome.
+
+Run `node src/verify-operations.js` from `server/` to verify cancellation, permissions, fulfilment gates, tracking, split status aggregation and complaint workflows. Tests create explicitly temporary confirmed/allocated order fixtures; no existing orders are confirmed or changed.
+
+## Migrating existing catalogue data
+
+From `server/`, run `npm run migrate-offers` once after pulling this change (safe to repeat). Each legacy product with a supplier name receives one corresponding offer; legacy stock and expiry dates are copied without resetting stock. Original product records and historical orders are retained. Existing suppliers are reused by exact normalized name; missing profiles are created pending. The migrated offer uses the legacy product ID, allowing old carts to reference it without selecting an arbitrary offer. Repeating migration never overwrites edited offers or stock. Runs are logged in `migrationruns`.
+
+Migrated offers start **inactive**, with **unitsPerPack unset** because the old model did not store a reliable conversion. First set the canonical output unit under `/admin`, then review pack label/units, supplier approval and batch data at `/admin/offers` before activation. Old carts show inactive offers as unavailable but removable. Old product supplier/price/batch fields are retained solely as a migration archive and are no longer used by catalogue, checkout or inventory APIs. The old product-level batch API returns a migration message. Products are not automatically merged by similar names.
+
+`npm run seed` now uses insert-only demo seeding and the same migration, so reseeding does not reset edited stock or activate sample offers. Run `node src/verify-offers.js` from `server/` for multi-supplier comparison, pack-specific dosage, MOQ, supplier gates, cart isolation, order snapshots/totals and repeatable migration checks.
+
+## Product discovery and detail pages
+
+The storefront catalogue supports literal text search across product names, pests, supplier names and pack labels; category, supplier, pest, minimum/maximum pack price and in-stock filters; and sorting by name or lowest matching offer price. Filters compose on the same offer, so supplier and price constraints cannot match two different offers accidentally. In-stock means stock meets that offer's MOQ after expiry/shelf-life exclusion. Filtered catalogue cards show only matching offers. Clear filters restores the complete published catalogue; Refresh catalogue reloads server data. Load failures and empty results have visible messages.
+
+Click a product title or **View details and compare all offers** to open `/products/[id]`. The detail page shows all currently published eligible offers, pack size/price/MOQ/stock comparison, and batch codes/expiry dates. Customers can sign in there, set the exact cart quantity for a selected offer, inspect basket totals and continue to unpaid checkout. The page links back to the storefront for basket editing. Expired/suspended/inactive offers are never made visible by a direct product URL; products with no eligible offers return 404.
+
+`GET /api/v1/products` supports `q`, `category`, `supplier` (supplier ID), `pest`, `minPrice`, `maxPrice`, `inStock=true|false`, and `sort=name|price-asc|price-desc`. Prices refer to sale packs, which can contain different quantities. Sorting compares the lowest matching offer price per product. UI and API share filter logic in `shared/catalogue.mjs`. Invalid filters return 400.
+
+Run `node src/verify-catalogue.mjs` from `server/` for filter boundary checks without MongoDB. `node src/verify-offers.js` also verifies API filter combinations and public detail visibility against Atlas.
+
+Payment integration is paused. Newly created real orders remain unpaid, so fulfilment and post-delivery reports cannot be exercised on them until confirmation and batch allocation are integrated. Production hardening also remains pending.

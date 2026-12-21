@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620">
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#7e3415" opacity=".24"/></pattern>
+    <pattern id="rows" width="18" height="18" patternTransform="rotate(36)" patternUnits="userSpaceOnUse"><path stroke="#ffec9c" stroke-width="6" d="M0 0V18"/></pattern>
+    <g id="leaf">
+      <path d="M0 0Q-75-58 0-166Q69-69 0 0" fill="currentColor"/>
+      <path d="M0 0V-149M0-35l-25-37M0-60l23-35M0-89l-16-25" stroke="#ffe693" opacity=".57" fill="none" stroke-width="2"/>
+    </g>
+    <g id="petal"><path fill="currentColor" d="M0 0C-43-61-14-106 0-99C20-108 40-55 0 0"/><path d="M0-15V-77" stroke="#b15024" opacity=".36" stroke-width="2"/></g>
+    <g id="pair"><use href="#petal"/><use href="#petal" transform="rotate(180)"/></g>
+    <g id="bloom">
+      <use href="#pair" transform="rotate(0)"/>
+      <use href="#pair" transform="rotate(22.5)"/>
+      <use href="#pair" transform="rotate(45)"/>
+      <use href="#pair" transform="rotate(67.5)"/>
+      <use href="#pair" transform="rotate(90)"/>
+      <use href="#pair" transform="rotate(112.5)"/>
+      <use href="#pair" transform="rotate(135)"/>
+      <use href="#pair" transform="rotate(157.5)"/>
+      <circle r="38" fill="#163f32"/><circle r="31" stroke="#ffc63a" stroke-width="5" stroke-dasharray="3 6" fill="none"/><circle r="20" fill="#f5a326"/><circle r="18" fill="url(#dots)"/>
+    </g>
+    <g id="star"><path d="M0-26Q3-3 21 0Q3 3 0 26Q-3 3-21 0Q-3-3 0-26" fill="currentColor"/></g>
+    <g id="wing" stroke="#143c32" stroke-width="4">
+      <path d="M0 0C-20-164 86-203 105-150C128-88 43-33 0 0" fill="#fffdf0"/>
+      <path d="M2-4L48-115L97-166M25-62L78-77L104-118M48-115L34-144M78-77L76-143M12-36L63-60" stroke-width="2" fill="none"/>
+    </g>
+    <clipPath id="tail"><path d="M33-38C96-83 177-32 198 9C159 64 71 79 32 34Z"/></clipPath>
+  </defs>
+  <style>
+    @media(prefers-reduced-motion:no-preference){
+      #live:target #flight{animation:forage 7s ease-in-out infinite}
+      #live:target .wing{animation:beat .22s ease-in-out infinite alternate}
+      #live:target .rear{animation-delay:-.08s}
+      #live:target .flower{animation:breeze 4.6s ease-in-out infinite alternate}
+      #live:target .white{animation-delay:-2s;transform-origin:558px 638px}
+      #live:target .orange{transform-origin:257px 642px}
+      #live:target .yellow{animation-delay:-3s;transform-origin:420px 630px}
+      #live:target .coral{animation-delay:-1s;transform-origin:746px 650px}
+      @keyframes forage{
+        0%,100%{transform:translate(0,0)}
+        25%{transform:translate(43px,-14px) rotate(5deg)}
+        55%{transform:translate(-33px,9px) rotate(-6deg)}
+        68%{transform:translate(-38px,17px) rotate(-9deg)}
+        82%{transform:translate(-18px,-13px) rotate(1deg)}
+      }
+      @keyframes beat{to{transform:rotate(13deg) scaleY(.76)}}
+      @keyframes breeze{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}
+    }
+  </style>
+  <g id="live">
+  <circle cx="436" cy="346" r="269" fill="#ffbb36"/>
+  <circle cx="436" cy="346" r="269" fill="url(#dots)"/>
+  <path d="M75 550Q250 315 550 399T890 328V620H75" fill="#b6c765"/>
+  <path d="M94 620Q452 437 760 358V620" fill="#64954e"/>
+  <path d="M94 620Q452 437 760 358V620" fill="url(#rows)" opacity=".65"/>
+  <path d="M0 620Q154 385 498 520L760 620" fill="#377355"/>
+  <path d="M0 620Q425 581 760 416V620" fill="#174b3a"/>
+  <path d="M515 271C718 314 711 146 646 177S700 302 783 102" stroke="#194532" fill="none" stroke-dasharray="8 8" stroke-width="3"/>
+  <g transform="translate(342 281) rotate(-17)" fill="#123b31">
+    <g id="flight">
+      <g class="wing rear"><use href="#wing" transform="rotate(-16) scale(.88)"/></g>
+      <g class="wing"><use href="#wing" transform="rotate(27)"/></g>
+      <path d="M-22 21L-45 71L-84 82M2 28L8 77L-21 103M22 32L65 89L115 100M-70-24Q-89-79-132-68M-60-30Q-58-86-94-99" stroke="#123b31" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <circle cx="-132" cy="-68" r="6"/><circle cx="-94" cy="-99" r="6"/>
+      <g clip-path="url(#tail)">
+        <rect x="20" y="-80" width="200" height="160"/>
+        <path d="M73-58Q112-3 74 66M126-56Q168 0 125 66" stroke="#ffce42" stroke-width="31" fill="none"/>
+        <path d="M40 30Q157 30 207-12V76H40" fill="url(#dots)"/>
+      </g>
+      <circle r="58" fill="#123b31"/><circle r="56" stroke="#123b31" stroke-width="10" stroke-dasharray="3 4"/>
+      <path d="M-33-37Q0-64 37-35L23-14L17-22L10-12L0-22L-9-15Z" fill="#ffcb3c"/>
+      <ellipse cx="-62" cy="2" rx="40" ry="42"/><ellipse cx="-76" cy="-5" rx="11" ry="18" fill="#477560"/><circle cx="-79" cy="-12" r="5" fill="#fffde5"/>
+    </g>
+  </g>
+  <use href="#star" x="147" y="212" color="#ed602d"/><use href="#star" x="561" y="93" color="#195340"/>
+  <use href="#star" transform="translate(102 282) scale(.5)" color="#195340"/>
+  <use href="#leaf" transform="translate(211 542) rotate(-73) scale(1)" color="#153e32"/>
+  <use href="#leaf" transform="translate(260 603) rotate(31) scale(1.3)" color="#93b442"/>
+  <use href="#leaf" transform="translate(547 591) rotate(-23) scale(1.2)" color="#287357"/>
+  <use href="#leaf" transform="translate(576 505) rotate(62) scale(1.2)" color="#153e32"/>
+  <use href="#leaf" transform="translate(710 630) rotate(-11) scale(1.1)" color="#93b442"/>
+  <use href="#leaf" transform="translate(152 627) rotate(-50) scale(0.98)" color="#287357"/>
+  <use href="#leaf" transform="translate(385 634) rotate(-50) scale(0.91)" color="#153e32"/>
+  <use href="#leaf" transform="translate(490 640) rotate(64) scale(1.1)" color="#93b442"/>
+  <use href="#leaf" transform="translate(622 635) rotate(32) scale(0.94)" color="#287357"/>
+  <g class="flower orange">
+    <path d="M257 642Q254 511 141 422" fill="none" stroke="#123e30" stroke-width="12"/>
+    <use href="#bloom" transform="translate(142 424) rotate(18) scale(1.25 1.05)" color="#fa6635"/>
+  </g>
+  <g class="flower white">
+    <path d="M558 638Q541 485 652 355" fill="none" stroke="#123e30" stroke-width="12"/>
+    <use href="#bloom" transform="translate(649 365) rotate(-18) scale(1.21 1.12)" color="#fff6db"/>
+  </g>
+  <g class="flower yellow">
+    <path d="M420 630L418 514" stroke="#123e30" stroke-width="12"/>
+    <use href="#bloom" transform="translate(414 532) scale(.74)" color="#ffc632"/>
+  </g>
+  <g class="flower coral"><use href="#bloom" transform="translate(746 596) scale(.83)" color="#ff7241"/></g>
+  </g>
+</svg>

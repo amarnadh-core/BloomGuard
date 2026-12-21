@@ -1,0 +1,111 @@
+/* Shared storefront and workspace typography */
+:is(.content-frame,.admin-frame,.dialog-root) :is(h1,h2,h3) {
+  font-family:Georgia,serif;
+  letter-spacing:-.04em;
+  color:var(--forest);
+}
+.inner-header,.workspace-bar {background:#fffdf2;border-bottom:1px solid #dcdac6}
+.inner-header nav {font-size:14px}
+.inner-header .brand-mark,.admin-sidebar .brand-mark {background:var(--gold);color:var(--forest);border:0}
+.inner-footer {margin:0;padding:35px 5vw;background:var(--forest);color:var(--paper);font-size:14px}
+.inner-footer a:hover,.admin-sidebar .brand:hover,.sidebar-note a:hover {color:var(--gold)}
+.inner-footer :focus-visible,.admin-sidebar :focus-visible {outline-color:var(--gold)}
+.content-frame>main {padding-top:28px!important}
+.content-frame>main>section,.content-frame>main>article,.admin-content>main>article,.admin-content>main>form {
+  border-radius:18px;overflow-wrap:anywhere;
+}
+.content-frame>main>.detail-hero,.page-title {
+  background:var(--butter);border:none;border-radius:20px;padding:clamp(24px,3vw,46px);margin:24px 0 34px;
+}
+.detail-hero .eyebrow,.page-title .eyebrow,.basket .eyebrow {color:var(--rust);font-size:12px;margin-bottom:12px}
+.detail-hero h1,.page-title h1 {font-weight:700;line-height:1.04;margin-bottom:20px}
+.detail-art {background:radial-gradient(circle,#fff6da 0 38%,transparent 38.5%),var(--gold);border-radius:50% 50% 18px 18px}
+.content-frame table {border-radius:16px;overflow:hidden;border:0}
+.content-frame th {background:var(--forest);color:var(--paper);font-size:13px}
+.content-frame td {font-size:14px}
+.content-frame>main>article h2,.admin-content>main>article h2 {color:var(--rust);font-weight:bold}
+.content-frame>main>article ul {background:#ecf3d9}
+.page-title {background:var(--butter) url('/meadow.svg') right bottom / auto 100% no-repeat;padding-right:36%}
+.page-title h1 {font-size:clamp(42px,5vw,74px)}
+.page-title h1 i {color:var(--rust);font-weight:400}
+.page-title p {margin:0;max-width:38ch}
+.reading-list {display:grid;gap:12px}
+.reading-list article {background:var(--paper);border-radius:16px;padding:28px;border:1px solid var(--line);overflow-wrap:anywhere}
+.reading-list .eyebrow {color:var(--rust);margin-bottom:12px}
+.reading-list article p {max-width:72ch;white-space:pre-wrap;font-size:16px;line-height:1.8}
+.reading-list summary {font: bold 22px Georgia,serif;cursor:pointer}
+.reading-list details[open] summary {margin-bottom:18px}
+
+/* Operations keep the artwork in the header so rows stay easy to scan. */
+.admin-frame {background:#f8f6ea}
+.admin-sidebar {overflow-y:auto}
+.admin-sidebar .brand {margin-bottom:38px}
+.admin-sidebar nav a {font-size:14px;border-radius:12px}
+.admin-sidebar nav a[aria-current=page],.admin-sidebar nav a[aria-current=page]:hover {background:var(--gold)}
+.admin-sidebar nav a>span:first-child {font-size:11px}
+.sidebar-note a,.workspace-bar a {font-size:13px}
+.workspace-bar {font-size:12px;align-items:center}
+.workspace-bar a {background:var(--forest);color:white;padding:9px 17px;border-radius:28px}
+.admin-content>main>h1 {
+  background:var(--butter) url('/meadow.svg') right bottom / auto 100% no-repeat;
+  padding:34px 32% 34px 32px;margin:0 0 24px;border-radius:18px;
+  font-size:clamp(34px,3.7vw,58px);font-weight:bold;letter-spacing:-.055em;
+}
+.admin-content>main>h1:before {
+  content:'ADMINISTRATION';display:block;color:var(--rust);letter-spacing:.14em;
+  font: bold 11px 'Courier New',monospace;margin-bottom:12px;
+}
+.admin-content>main>p,.admin-content article p,.admin-content article ul {font-size:14px}
+.admin-content>main>p a {text-decoration:underline;text-underline-offset:3px;color:var(--rust)}
+.catalogue-summary {display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.4vw,22px);margin:0 0 20px}
+.catalogue-summary div {padding:clamp(10px,1.6vw,24px);border-radius:16px;background:var(--forest);color:var(--paper)}
+.catalogue-summary div:nth-child(2) {background:#dceabf;color:var(--forest)}
+.catalogue-summary div:last-child {background:#ffdcc3;color:#77311b}
+.catalogue-summary dt {font-size:clamp(12px,1.15vw,16px);font-weight:600}
+.catalogue-summary dd {margin:6px 0 0;font:bold clamp(28px,3vw,46px) Georgia,serif}
+.admin-content>main>h2 {font-size:30px;margin:26px 0 18px}
+.admin-content>main>details {border-radius:10px;font-size:13px;padding:15px}
+.admin-content form fieldset {background:#f5f7eb;border-radius:14px}
+.admin-content form legend {color:var(--rust)}
+.admin-content article button {font-size:13px}
+:is(.admin-content,.content-frame,.basket) button {border-radius:25px}
+:is(.admin-content,.content-frame,.order-panel) form button:not([type=button]),
+.admin-content>main>button:first-of-type,.content-frame>main>.account-button {
+  background:var(--forest);color:var(--paper);border-color:var(--forest);padding-inline:20px;
+}
+:is(.admin-content,.content-frame,.order-panel) form button:not([type=button]):hover:not(:disabled),
+.admin-content>main>button:first-of-type:hover:not(:disabled),.content-frame>main>.account-button:hover:not(:disabled) {
+  background:#315d40;color:white;
+}
+.dialog-root {background:var(--paper)}
+.basket {border-top:8px solid var(--gold);overflow-wrap:anywhere}
+.basket h2 {font-weight:bold;font-size:clamp(30px,4vw,45px)}
+.basket h3 {color:var(--rust)}
+.account-panel,.empty-basket {background:var(--paper) url('/meadow.svg') right bottom / min(45%,310px) auto no-repeat;padding-bottom:min(38vw,265px)}
+.account-panel form {max-width:100%}
+.account-panel .dialog-close,.basket-head .close-btn {background:var(--butter);border-color:#ab9158}
+.basket-item .quantity button {background:var(--butter);border:1px solid #ab9158;text-decoration:none;font-size:17px;padding:0}
+.basket .primary-btn {border-radius:30px;justify-content:center;font-size:15px}
+.order-panel>article {border-radius:16px;background:#f1f5e4}
+.order-panel p,.order-panel ul {font-size:14px}
+@media(max-width:1050px){
+  .admin-content>main>h1 {background-size:30% auto}
+  .page-title {background-size:42% auto;padding-right:42%}
+  .admin-sidebar nav a {font-size:12px}
+}
+@media(max-width:740px){
+  .page-title {padding:26px 23px min(55vw,220px);background-size:auto min(55vw,220px)}
+  .inner-header nav {font-size:12px}
+  .admin-content>main>h1 {padding:22px 20px 90px;background-size:auto 98px;font-size:32px}
+  .workspace-bar {font-size:10px}
+  .workspace-bar a {font-size:11px;padding:8px 12px}
+  .admin-sidebar nav {display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+  .admin-sidebar nav a {white-space:normal;line-height:1.25;padding:10px}
+  .admin-frame {display:block}
+  .admin-sidebar {position:static;height:auto;padding:18px}
+  .admin-sidebar .brand {margin-bottom:16px}
+  .admin-sidebar>.eyebrow,.sidebar-note,.admin-sidebar nav a>span {display:none}
+  .content-frame>main>.detail-hero {padding:20px}
+  .reading-list article {padding:20px}
+  .account-panel {padding-top:72px}
+}
