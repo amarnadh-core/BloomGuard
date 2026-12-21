@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 68" width="64" height="68">
+  <title>BloomGuard</title>
+  <path fill="#123e31" stroke="#ffcb40" stroke-width="3" stroke-linejoin="round"
+    d="M32 2C22 7 12 8 3 9v17c0 20 12 32 29 40 17-8 29-20 29-40V9C52 8 42 7 32 2Z"/>
+  <path fill="#ffcb40" d="M32 9c5 0 8 4 7 10 5-4 11-2 12 3 1 5-2 9-9 9 5 4 5 9 1 11-4 2-8 0-11-5-3 5-7 7-11 5-4-2-4-7 1-11-7 0-10-4-9-9 1-5 7-7 12-3-1-6 2-10 7-10Z"/>
+  <circle cx="32" cy="27" r="6" fill="#123e31"/>
+  <path fill="#fff3cf" d="M13 43Q29 46 30 59Q17 53 13 43M51 43Q35 46 34 59Q47 53 51 43"/>
+</svg>

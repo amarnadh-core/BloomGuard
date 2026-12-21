@@ -4,6 +4,7 @@ import './workspace.css';
 import AppFrame from './components/AppFrame';
 
 export const metadata = {
+  icons: { icon: { url: '/bloomguard.svg', type: 'image/svg+xml', sizes: 'any' } },
   title: 'BloomGuard | Small allies. Stronger fields.',
   description: 'Shop beneficial insects and pheromone traps from verified suppliers on BloomGuard.'
 };

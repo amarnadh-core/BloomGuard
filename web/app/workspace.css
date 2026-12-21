@@ -1,3 +1,27 @@
+/* Keep the mark and lettering proportional across navigation sizes. */
+.brand-shield {
+  flex: none;
+  width: 1.52em;
+  aspect-ratio: 64 / 68;
+  background: url('/bloomguard.svg') center / contain no-repeat;
+}
+.wordmark {
+  font: bold 1em/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.065em;
+  color: var(--forest);
+}
+.wordmark span {color:var(--rust);font-style:italic;letter-spacing:-.055em}
+:is(.admin-sidebar,.inner-footer) .wordmark {color:var(--paper)}
+:is(.admin-sidebar,.inner-footer) .wordmark span {color:var(--gold)}
+:is(.site-header,.inner-header,.site-footer,.inner-footer) .brand {font-size:clamp(24px,2.1vw,31px);gap:8px}
+.admin-sidebar .brand {font-size:23px;gap:7px}
+@media(min-width:741px) and (max-width:1150px){
+  .admin-sidebar .brand {font-size:clamp(18px,1.9vw,21px)}
+}
+@media(max-width:600px){
+  .site-header .brand,.inner-header .brand {font-size:21px;gap:5px}
+}
+
 /* Shared storefront and workspace typography */
 :is(.content-frame,.admin-frame,.dialog-root) :is(h1,h2,h3) {
   font-family:Georgia,serif;
@@ -6,7 +30,7 @@
 }
 .inner-header,.workspace-bar {background:#fffdf2;border-bottom:1px solid #dcdac6}
 .inner-header nav {font-size:14px}
-.inner-header .brand-mark,.admin-sidebar .brand-mark {background:var(--gold);color:var(--forest);border:0}
+
 .inner-footer {margin:0;padding:35px 5vw;background:var(--forest);color:var(--paper);font-size:14px}
 .inner-footer a:hover,.admin-sidebar .brand:hover,.sidebar-note a:hover {color:var(--gold)}
 .inner-footer :focus-visible,.admin-sidebar :focus-visible {outline-color:var(--gold)}
