@@ -13,7 +13,25 @@ import { installPublicContent } from './content.js';
 
 const app = express();
 export { app };
+export default app;
+const onVercel = process.env.VERCEL === '1';
+const mongoUri = process.env.MONGODB_URI;
+let mongoConnection;
+function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  mongoConnection ??= mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 5000,
+    maxPoolSize: 5
+  }).finally(() => { mongoConnection = undefined; });
+  return mongoConnection;
+}
 app.use(cors({ origin: process.env.WEB_ORIGIN || 'http://localhost:3000' }));
+app.use('/api/v1', async (_req, res, next) => {
+  if (!mongoUri && !onVercel) return next();
+  if (!mongoUri) return res.status(503).json({ error: { message: 'Database is not configured.' } });
+  try { await connectDatabase(); next(); }
+  catch { res.status(503).json({ error: { message: 'Database is temporarily unavailable.' } }); }
+});
 app.use(express.json({ limit: '1mb' }));
 app.use('/api/v1/auth', (_req, res, next) => {
   if (process.env.MONGODB_URI && mongoose.connection.readyState !== 1) return res.status(503).json({ error: { message: 'Account storage is temporarily unavailable. Please retry.' } });
@@ -68,5 +86,5 @@ installAdmin(app, requireAuth, requireRole);
 app.use((error, _req, res, _next) => { res.status(error.code === 11000 ? 409 : 500).json({ error: { code: 'REQUEST_FAILED', message: error.code === 11000 ? 'This record already exists.' : 'Something went wrong.' } }); });
 
 const port = Number(process.env.PORT || 4000);
-if (process.env.MONGODB_URI) mongoose.connect(process.env.MONGODB_URI).then(() => console.log('MongoDB connected')).catch((error) => console.error('MongoDB connection failed:', error.message));
-export const server = app.listen(port, () => console.log(`API listening on http://localhost:${port}`));
+if (!onVercel && mongoUri) connectDatabase().then(() => console.log('MongoDB connected')).catch(() => console.error('MongoDB connection failed. Check the URI and Atlas IP access list.'));
+export const server = onVercel ? null : app.listen(port, () => console.log(`API listening on http://localhost:${port}`));

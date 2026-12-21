@@ -24,6 +24,20 @@ Start both services with `npm run dev`.
 The storefront runs at `http://localhost:3000`; the API runs at `http://localhost:4000`.
 Copy `web/.env.example` to `web/.env.local` if the API is not running on port 4000.
 
+## Deploy the demo on Vercel
+
+1. Import the GitHub repository into Vercel twice. Set the API project's Root Directory to `server` and choose Express. Set the storefront project's Root Directory to `web` and choose Next.js. Enable **Include source files outside of the Root Directory** on both projects because they use `shared/catalogue.mjs`. Keep the framework defaults for install, build and output.
+2. Create a dedicated Atlas demo project or cluster and a database user with `readWrite` on `bloomguard_demo` only. Use the driver's SRV connection string with `/bloomguard_demo` before any query string. Put that URI and a fresh `JWT_SECRET` in the **API** project's environment variables. Set `WEB_ORIGIN` to the manager-facing storefront HTTPS origin without a trailing slash. Enable Vercel's system environment variables so the API can detect the serverless runtime.
+3. Set the storefront project's `NEXT_PUBLIC_API_URL` to the API's stable HTTPS origin without a trailing slash. Set `NEXT_PUBLIC_DEMO_MODE=1` for the demo banner. Deploy or redeploy both projects after configuring these values. Use the same environment scope as the deployments you're sharing. For previews, the API origin used by the browser must be reachable without a separate Vercel login, and its allowed origin must match the storefront preview URL.
+4. From a machine in Atlas's access list, set `DEMO_MONGODB_URI` in your shell to the demo URI. From the repository root run `npm run seed:demo --workspace server`. The script only accepts the `bloomguard_demo` database and creates three fictional products, four offers, two suppliers, two Field Notes and a customer account. Find the generated login in the ignored `server/.env.demo` file. Keep it private. Rerunning the seed preserves existing fixture records and stock.
+5. Check `/api/v1/health` on the deployed API and then open the storefront. Sign in with the demo account. Compare both offers for **Demo · Greenhouse Monitor Kit**, put items from different suppliers in the basket, add a fictional delivery address, and create an unpaid order. Order History shows the supplier split. Field Finder can demonstrate its no-approved-match result. Seeded records do not include agronomic recommendations.
+
+### Atlas network access
+
+Your laptop's allowed IP does not cover requests from Vercel. If your Vercel plan supports **Static IPs** or **Secure Compute**, enable it on the API project and add its outbound IPs to the Atlas project access list. See [Vercel Static IPs](https://vercel.com/docs/networking/static-ips) and [Atlas network access](https://www.mongodb.com/docs/atlas/security/ip-access-list/).
+
+For a short demo without fixed outbound IPs, MongoDB's Vercel integration uses `0.0.0.0/0`. That permits connection attempts from any IP across the Atlas project. Use this option only in an isolated demo Atlas project with fictional data, a strong database password and a database-scoped user. Keep the rule temporary and remove it after the demo. See [MongoDB's Vercel integration](https://www.mongodb.com/docs/atlas/reference/partner-integrations/vercel/).
+
 Seed the MongoDB catalogue after configuring `server/.env`:
 
 ```bash
