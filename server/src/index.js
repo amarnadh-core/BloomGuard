@@ -37,7 +37,10 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 const User = mongoose.model('User', userSchema);
 const memoryUsers = new Map();
-const jwtSecret = process.env.JWT_SECRET || 'dev-only-change-me';
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret || jwtSecret.trim().length < 32 || jwtSecret.trim() === 'replace-with-a-long-random-secret') {
+  throw new Error('Set JWT_SECRET to a fresh random value of at least 32 characters. See README.md for setup.');
+}
 
 function publicUser(user) { return { id: String(user._id || user.id), email: user.email, name: user.name, role: user.role, status: user.status }; }
 function issueToken(user) { return jwt.sign({ sub: String(user._id || user.id), role: user.role, email: user.email }, jwtSecret, { expiresIn: '7d' }); }

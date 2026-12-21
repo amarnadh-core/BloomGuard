@@ -4,8 +4,8 @@ import './workspace.css';
 import AppFrame from './components/AppFrame';
 
 export const metadata = {
-  title: 'Nectar & Nymph | Verified biocontrol for better harvests',
-  description: 'A transparent marketplace for beneficial insects and pheromone traps.'
+  title: 'BloomGuard | Small allies. Stronger fields.',
+  description: 'Shop beneficial insects and pheromone traps from verified suppliers on BloomGuard.'
 };
 
 export default function RootLayout({ children }) {

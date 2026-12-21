@@ -1,4 +1,4 @@
-# Nectar & Nymph — Precision Pollination Platform
+# BloomGuard — Precision Pollination Platform
 
 MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Store PRD.
 
@@ -9,13 +9,19 @@ MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Sto
 
 ## Run locally
 
+Run `npm install`. For a new installation, copy `server/.env.example` to `server/.env`. Set `MONGODB_URI` for your database or leave it empty for in-memory authentication.
+
+Generate a private signing key once per environment with the following command.
+
 ```bash
-npm install
-npm run dev
+node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"
 ```
 
+Paste the output after `JWT_SECRET=` in the ignored `server/.env` file. Keep the example blank. The API requires at least 32 characters and rejects the old example value. Restarting with a new key signs everyone out.
+
+Start both services with `npm run dev`.
+
 The storefront runs at `http://localhost:3000`; the API runs at `http://localhost:4000`.
-Copy `server/.env.example` to `server/.env` when MongoDB is available.
 Copy `web/.env.example` to `web/.env.local` if the API is not running on port 4000.
 
 Seed the MongoDB catalogue after configuring `server/.env`:
