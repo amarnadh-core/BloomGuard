@@ -85,6 +85,7 @@ jobs:
         run: docker logs --tail 30 demo-mongo
       - run: npm run seed:demo --workspace server
       - run: npm run test:integration
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:demo
       - if: always()
         run: docker rm -f demo-mongo
