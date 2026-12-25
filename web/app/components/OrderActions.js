@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { arrivalConditions } from '../../../shared/quality.mjs';
+import QualityDetails from './QualityDetails';
 import { FilePicker, DownloadFile, encodeFile } from './Attachment';
 
 export default function OrderActions({ order, request, refresh }) {
@@ -22,6 +24,7 @@ export default function OrderActions({ order, request, refresh }) {
     {item && <form key={item._id} onSubmit={event => {
       event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
       run(async () => {
+        if (data.affectedPacks) data.affectedPacks = Number(data.affectedPacks);
         const upload = await encodeFile(data.upload);
         await request(`/orders/${order._id}/incidents`, { method: 'POST', body: JSON.stringify({ ...data, upload, itemId: item._id }) });
         await load();
@@ -29,6 +32,15 @@ export default function OrderActions({ order, request, refresh }) {
     }} style={{ display: 'grid', gap: 10, marginTop: 20 }}><h4>Report a delivery quality issue</h4>
       <label>Delivered item <select value={item._id} onChange={event => setSelected(event.target.value)}>{delivered.map(item => <option key={item._id} value={item._id}>{item.name} · batch {item.batchId || 'unassigned'}</option>)}</select></label>
       <label>Issue <select name="type">{types.map(type => <option key={type}>{type}</option>)}</select></label>
+      {arrivalConditions[item.category] && <label>Condition on arrival (optional)
+        <select name="condition">
+          <option value="">Other or unsure</option>
+          {arrivalConditions[item.category].map(value => <option key={value}>{value}</option>)}
+        </select>
+      </label>}
+      {item.quantity > 0 && <label>Affected packs (optional, up to {item.quantity})
+        <input name="affectedPacks" type="number" min="1" max={item.quantity} step="1" />
+      </label>}
       <label>Description <textarea name="description" required maxLength={2000} /></label>
       <label>Evidence reference (optional) <input name="evidenceReference" maxLength={1000} /></label>
       <FilePicker label="Evidence file (optional)" disabled={busy} />
@@ -37,6 +49,6 @@ export default function OrderActions({ order, request, refresh }) {
       <p>One report per delivered order item. Refund or replacement requests are reviewed by the team.</p>
     </form>}
     {reports.length > 0 && <button disabled={busy} onClick={() => run(load)}>Refresh quality reports</button>}
-    {reports.map(report => <article key={report._id}><h4>{report.productName} · {report.type.replaceAll('_', ' ')}</h4><p>Batch {report.batchId} · {report.status.replaceAll('_', ' ')}</p><p>{report.description}</p><DownloadFile file={report.attachment} />{report.resolution && <p>Review: {report.resolution} · {report.outcome.replaceAll('_', ' ')}</p>}</article>)}
+    {reports.map(report => <article key={report._id}><h4>{report.productName} · {report.type.replaceAll('_', ' ')}</h4><p>Batch {report.batchId} · {report.status.replaceAll('_', ' ')}</p><p>{report.description}</p><QualityDetails report={report} /><DownloadFile file={report.attachment} />{report.resolution && <p>Review: {report.resolution} · {report.outcome.replaceAll('_', ' ')}</p>}</article>)}
   </section>;
 }

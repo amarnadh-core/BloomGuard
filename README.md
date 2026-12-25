@@ -142,7 +142,7 @@ Open **Suppliers and authorisations** from the admin dashboard (`/admin/supplier
 
 Verify a supplier only after review. An active offer requires an active canonical product, a nonempty output unit, explicit positive units per pack, `VERIFIED` supplier status and a current `APPROVED` authorisation covering the category. Suspension or document expiry hides that supplier's offers on the next catalogue/advisory request and blocks cart additions and checkout. Other eligible offers for the same product remain available.
 
-Supplier creation and review save audit records in the same transaction; version checks prevent stale reviews. This is an operational review gate, not a determination of legally required licence types. Category-specific statutory document requirements remain subject to legal sign-off. Additional category-specific quality fields remain pending.
+Supplier creation and review save audit records in the same transaction; version checks prevent stale reviews. This is an operational review gate, not a determination of legally required licence types. Category-specific statutory document requirements remain subject to legal sign-off.
 
 Run `node src/verify-suppliers.js` from `server/` for supplier permission, category, expiry, suspension, publication and audit tests with temporary records.
 
@@ -165,6 +165,8 @@ Admins can create articles and FAQs at `/admin/content`, save drafts, edit with 
 Run `node src/verify-content.js` from `server/` to verify content and order permissions, draft exclusion, publishing/unpublishing, stale-edit handling and audit records with temporary test data.
 
 ## Cancellation, tracking and quality reports
+
+Customers can optionally record the arrival condition and number of affected packs per delivered item. The order determines the available conditions and maximum count. These details appear in order history and admin review.
 
 Customers can cancel their own `PENDING_PAYMENT` orders from order history with a reason. All supplier splits become `CANCELLED`; retries return the cancelled record without another audit entry. No stock is restored because unpaid orders do not deduct or reserve stock. Cancelled orders remain in history. Paid-order cancellation remains outside this workflow.
 

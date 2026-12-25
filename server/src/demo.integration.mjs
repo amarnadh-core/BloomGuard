@@ -221,12 +221,19 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     const order = await Order.collection.insertOne({
       owner: new mongoose.Types.ObjectId(created.user.id), checkoutKey: randomUUID(),
       splits: [{ _id: new mongoose.Types.ObjectId(), status: 'DELIVERED',
-        items: [{ _id: itemId, category: 'PREDATOR_MITE', name: 'Fixture', batchId: 'TEST' }] }]
+        items: [{ _id: itemId, category: 'PREDATOR_MITE', name: 'Fixture', quantity: 2, batchId: 'TEST' }] }]
     });
     const endpoint = '/orders/' + order.insertedId + '/incidents';
     const body = { itemId, type: 'DAMAGED_IN_TRANSIT', description: 'Fictional damaged container', upload };
     await request(endpoint, 400, token, 'POST', { ...body, upload: { ...upload, base64: 'AAAA' } });
-    const report = await request(endpoint, 201, token, 'POST', body);
+    await request(endpoint, 400, token, 'POST', { ...body, condition: 'Cards torn' });
+    await request(endpoint, 400, token, 'POST', { ...body, affectedPacks: 3 });
+    const report = await request(endpoint, 201, token, 'POST', { ...body, condition: 'Seal broken', affectedPacks: 2 });
+    assert.equal(report.condition, 'Seal broken');
+    const history = await request(endpoint, 200, token);
+    assert.equal(history[0].affectedPacks, 2);
+    const queue = await request('/admin/incidents', 200, admin.token);
+    assert.equal(queue.find(row => row._id === report._id)?.condition, 'Seal broken');
     await download(report.attachment.id, null, 401);
     await download(report.attachment.id, second.token, 404);
     await download(report.attachment.id, token, 200);

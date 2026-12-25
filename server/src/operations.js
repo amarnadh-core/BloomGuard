@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { qualityDetails } from '../../shared/quality.mjs';
 import { attachmentInfo, parseFiles, prepareFile, storeFile } from './attachments.js';
 
 const Incident = mongoose.model('Incident', new mongoose.Schema({
@@ -7,6 +8,7 @@ const Incident = mongoose.model('Incident', new mongoose.Schema({
   itemId: { type: mongoose.Schema.Types.ObjectId, required: true }, productName: String, batchId: String, category: String,
   type: { type: String, enum: ['ARRIVED_DEAD', 'DEFECTIVE_LURE_OR_TRAP', 'DAMAGED_IN_TRANSIT', 'EXPIRED_ON_ARRIVAL'], required: true },
   description: String, evidenceReference: String, attachment: attachmentInfo,
+  condition: String, affectedPacks: Number,
   status: { type: String, enum: ['OPEN', 'UNDER_REVIEW', 'RESOLVED'], default: 'OPEN' },
   resolution: String, outcome: { type: String, enum: ['NONE', 'REPLACEMENT_RECOMMENDED', 'REFUND_RECOMMENDED', 'REJECTED'], default: 'NONE' },
   reviewedBy: mongoose.Schema.Types.ObjectId, resolvedAt: Date
@@ -69,9 +71,15 @@ export function installCustomerOperations(app) {
       if (split.status !== 'DELIVERED') throw fail(409, 'Quality reports are available after this shipment is delivered.');
       if (!item.batchId) throw fail(409, 'This item has no allocated batch. Contact support for traceability review.');
       if (!incidentTypes(item.category).includes(req.body.type)) throw fail(400, 'Report type does not apply to this product category.');
+      let details;
+      try {
+        details = qualityDetails(item.category, req.body.condition, req.body.affectedPacks, item.quantity);
+      } catch (error) {
+        throw fail(400, error.message);
+      }
       const file = await prepareFile(req.body.upload);
       const attachment = await storeFile(file, 'incident', req.auth.sub, session);
-      [result] = await Incident.create([{ owner: req.auth.sub, order: order._id, splitId: split._id, itemId: item._id, productName: item.name, batchId: item.batchId, category: item.category, type: req.body.type, description, evidenceReference, attachment }], { session });
+      [result] = await Incident.create([{ owner: req.auth.sub, order: order._id, splitId: split._id, itemId: item._id, productName: item.name, batchId: item.batchId, category: item.category, type: req.body.type, description, evidenceReference, attachment, ...details }], { session });
       await audit(session, req.auth.sub, 'QUALITY_REPORTED', null, result.toObject());
     });
     res.status(201).json({ data: result });
