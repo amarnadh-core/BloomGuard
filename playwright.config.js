@@ -7,6 +7,7 @@ const channel = process.platform === 'win32' && existsSync('C:/Program Files (x8
 
 module.exports = defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.js',
   testIgnore: '**/*.demo.spec.js',
   workers: 1,
   forbidOnly: true,

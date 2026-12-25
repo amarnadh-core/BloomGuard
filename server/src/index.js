@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { installDownloads } from './attachments.js';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
@@ -32,7 +33,13 @@ app.use('/api/v1', async (_req, res, next) => {
   try { await connectDatabase(); next(); }
   catch { res.status(503).json({ error: { message: 'Database is temporarily unavailable.' } }); }
 });
-app.use(express.json({ limit: '1mb' }));
+const json = express.json({ limit: '1mb' });
+app.use((req, res, next) => {
+  const fileForm = (req.method === 'PUT' && /^\/api\/v1\/admin\/suppliers\/[^/]+\/?$/i.test(req.path)) ||
+    (req.method === 'POST' && /^\/api\/v1\/orders\/[^/]+\/incidents\/?$/i.test(req.path));
+  if (fileForm) return next();
+  json(req, res, next);
+});
 app.use('/api/v1/auth', (_req, res, next) => {
   if (process.env.MONGODB_URI && mongoose.connection.readyState !== 1) return res.status(503).json({ error: { message: 'Account storage is temporarily unavailable. Please retry.' } });
   next();
@@ -83,6 +90,12 @@ installPublicContent(app);
 installCart(app, requireAuth, requireRole);
 installOrders(app, requireAuth, requireRole);
 installAdmin(app, requireAuth, requireRole);
+installDownloads(app, requireAuth);
+app.use((error, _req, res, next) => {
+  if (error.type === 'entity.too.large') return res.status(413).json({ error: { message: 'Upload too large. Attach up to 2 MB per save.' } });
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ error: { message: 'Invalid JSON.' } });
+  next(error);
+});
 app.use((error, _req, res, _next) => { res.status(error.code === 11000 ? 409 : 500).json({ error: { code: 'REQUEST_FAILED', message: error.code === 11000 ? 'This record already exists.' : 'Something went wrong.' } }); });
 
 const port = Number(process.env.PORT || 4000);

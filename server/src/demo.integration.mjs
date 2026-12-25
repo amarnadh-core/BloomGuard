@@ -23,7 +23,7 @@ const { app } = await import('./index.js');
 const { User, Address, Cart, Order, Offer } = mongoose.models;
 
 test('BloomGuard demo customer and unpaid checkout', async t => {
-  const credentials = [0, 1].map(() => ({
+  const credentials = [0, 1, 2].map(() => ({
     name: 'Fictional Integration Buyer',
     email: 'integration-' + randomUUID() + '@example.invalid',
     password: randomBytes(24).toString('base64url')
@@ -36,7 +36,10 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       if (mongoose.connection.name !== database) return;
       const ids = await User.find({ email: { $in: emails } }).distinct('_id');
       const owner = { $in: ids };
-      for (const model of [Order, Cart, Address]) {
+      await mongoose.models.Attachment.deleteMany({ actor: owner });
+      await mongoose.models.AuditLog.deleteMany({ actor: owner });
+      await mongoose.models.Supplier.deleteMany({ reviewedBy: owner, name: credentials[2].email });
+      for (const model of [Order, Cart, Address, mongoose.models.Incident]) {
         await model.deleteMany({ owner });
         assert.equal(await model.countDocuments({ owner }), 0);
       }
@@ -177,5 +180,56 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     assert.equal((await Order.findById(order._id)).status, 'PENDING_PAYMENT');
     assert.equal((await request('/orders', 200, second.token)).length, 0);
     assert.deepEqual(await stock(), initial);
+  });
+
+  await t.test('private supplier documents and quality evidence', async () => {
+    const admin = await request('/auth/register', 201, null, 'POST', credentials[2]);
+    await User.updateOne({ _id: admin.user.id }, { $set: { role: 'ADMIN' } });
+    const supplier = await request('/admin/suppliers', 201, admin.token, 'POST', { name: credentials[2].email });
+    const path = '/admin/suppliers/' + supplier._id;
+    const { PDFDocument } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const bytes = await pdf.save({ useObjectStreams: false });
+    const upload = { name: 'fixture.pdf', type: 'application/pdf', base64: Buffer.from(bytes).toString('base64') };
+    async function download(id, bearer, status) {
+      const response = await fetch(base + '/attachments/' + id, {
+        headers: bearer ? { Authorization: 'Bearer ' + bearer } : {}
+      });
+      assert.equal(response.status, status);
+      if (status === 200) {
+        assert.match(response.headers.get('cache-control'), /no-store/);
+        assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+      }
+    }
+    const doc = { title: 'Demo', reference: 'Fixture', category: 'PREDATOR_MITE', expiresAt: '2035-01-01',
+      status: 'PENDING', reviewNote: 'Fictional licence', upload };
+    const review = { version: 0, status: 'PENDING', reviewNote: 'Fixture', authorisations: [doc] };
+    const saved = await request(path, 200, admin.token, 'PUT', review);
+    const original = saved.authorisations[0];
+    await download(original.attachment.id, token, 404);
+    await download(original.attachment.id, admin.token, 200);
+    const retained = await request(path, 200, admin.token, 'PUT', {
+      ...review, version: saved.__v, authorisations: [original]
+    });
+    assert.equal(retained.authorisations[0].attachment.id, original.attachment.id);
+    await request(path, 200, admin.token, 'PUT', {
+      ...review, version: retained.__v, authorisations: [{ ...doc, _id: original._id }]
+    });
+    await download(original.attachment.id, admin.token, 404);
+    const itemId = new mongoose.Types.ObjectId();
+    const order = await Order.collection.insertOne({
+      owner: new mongoose.Types.ObjectId(created.user.id), checkoutKey: randomUUID(),
+      splits: [{ _id: new mongoose.Types.ObjectId(), status: 'DELIVERED',
+        items: [{ _id: itemId, category: 'PREDATOR_MITE', name: 'Fixture', batchId: 'TEST' }] }]
+    });
+    const endpoint = '/orders/' + order.insertedId + '/incidents';
+    const body = { itemId, type: 'DAMAGED_IN_TRANSIT', description: 'Fictional damaged container', upload };
+    await request(endpoint, 400, token, 'POST', { ...body, upload: { ...upload, base64: 'AAAA' } });
+    const report = await request(endpoint, 201, token, 'POST', body);
+    await download(report.attachment.id, null, 401);
+    await download(report.attachment.id, second.token, 404);
+    await download(report.attachment.id, token, 200);
+    await download(report.attachment.id, admin.token, 200);
   });
 });

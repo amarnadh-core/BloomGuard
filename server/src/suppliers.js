@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { attachmentInfo, parseFiles, prepareFile, storeFile, removeFile } from './attachments.js';
 
 export const categories = ['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'];
 export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
@@ -8,7 +9,7 @@ export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
   reviewNote: String, reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date,
   authorisations: [{ title: String, reference: String, category: { type: String, enum: categories }, expiresAt: Date,
     status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED'], default: 'PENDING' }, reviewNote: String,
-    reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date }]
+    reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date, attachment: attachmentInfo }]
 }, { timestamps: true, optimisticConcurrency: true }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export function eligible(supplier, category, now = Date.now()) {
@@ -33,10 +34,11 @@ export function installSuppliers(app) {
     });
     res.status(201).json({ data: supplier });
   }));
-  app.put('/api/v1/admin/suppliers/:id', route(async (req, res) => {
+  app.put('/api/v1/admin/suppliers/:id', parseFiles, route(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id) || !Number.isInteger(req.body?.version)) throw fail(400, 'Valid supplier and version required.');
     const { status, reviewNote, authorisations } = req.body;
     if (!['PENDING', 'VERIFIED', 'SUSPENDED'].includes(status) || typeof reviewNote !== 'string' || !reviewNote.trim() || reviewNote.length > 2000 || !Array.isArray(authorisations) || authorisations.length > 100) throw fail(400, 'Status, review note and authorisation list are required.');
+    if (authorisations.some(doc => !doc || typeof doc !== 'object')) throw fail(400, 'Invalid authorisation.');
     const docs = authorisations.map(doc => {
       if (!['title', 'reference', 'reviewNote'].every(key => typeof doc[key] === 'string' && doc[key].trim() && doc[key].length <= 500) || !categories.includes(doc.category) || !['PENDING', 'APPROVED', 'REJECTED'].includes(doc.status) || typeof doc.expiresAt !== 'string' || !Number.isFinite(Date.parse(doc.expiresAt))) throw fail(400, 'Each authorisation needs a title, reference, category, expiry, status and review note.');
       if (doc.status === 'APPROVED' && Date.parse(doc.expiresAt) <= Date.now()) throw fail(400, 'Expired authorisations cannot be approved.');
@@ -44,12 +46,36 @@ export function installSuppliers(app) {
     });
     if (status === 'VERIFIED' && !docs.some(doc => doc.status === 'APPROVED' && doc.expiresAt > new Date())) throw fail(400, 'Verification requires a current approved authorisation.');
     let result;
+    const uploads = [];
+    let total = 0;
+    for (const doc of authorisations) {
+      const file = await prepareFile(doc.upload);
+      total += file?.size || 0;
+      if (total > 2097152) throw fail(400, 'Attach up to 2 MB per save.');
+      uploads.push(file);
+    }
     await mongoose.connection.transaction(async session => {
       const supplier = await Supplier.findById(req.params.id).session(session);
       if (!supplier) throw fail(404, 'Supplier not found.');
       if (supplier.__v !== req.body.version) throw fail(409, 'Supplier changed. Reload before saving.');
       const before = supplier.toObject();
-      supplier.set({ status, reviewNote, authorisations: docs, reviewedBy: req.auth.sub, reviewedAt: new Date() });
+      const retained = new Set();
+      const reviewed = [];
+      for (const [index, doc] of docs.entries()) {
+        const input = authorisations[index];
+        const prior = input._id && supplier.authorisations.id(input._id);
+        if (input._id && (!prior || retained.has(String(prior._id)))) throw fail(400, 'Invalid or duplicate authorisation.');
+        if (prior) retained.add(String(prior._id));
+        const attachment = uploads[index]
+          ? await storeFile(uploads[index], 'authorisation', req.auth.sub, session)
+          : prior?.attachment;
+        reviewed.push({ ...doc, _id: prior?._id, attachment });
+      }
+      const keep = new Set(reviewed.map(doc => String(doc.attachment?.id)));
+      for (const prior of supplier.authorisations) {
+        if (prior.attachment && !keep.has(String(prior.attachment.id))) await removeFile(prior.attachment.id, session);
+      }
+      supplier.set({ status, reviewNote, authorisations: reviewed, reviewedBy: req.auth.sub, reviewedAt: new Date() });
       await supplier.save({ session }); result = supplier;
       await mongoose.model('AuditLog').create([{ actor: req.auth.sub, action: 'SUPPLIER_REVIEWED', before, after: supplier.toObject() }], { session });
     });

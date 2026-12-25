@@ -138,7 +138,7 @@ Run `node src/verify-admin.js` from `server/` to test permissions, product/batch
 
 ## Supplier review
 
-Open **Suppliers and authorisations** from the admin dashboard (`/admin/suppliers`). Names are immutable and case-insensitively unique. Offers select suppliers by ID. Record each authorisation's title, reference, category, expiry and review decision; supporting documents are reviewed outside this form (file uploads are not implemented).
+Open **Suppliers and authorisations** from the admin dashboard (`/admin/suppliers`). Names are immutable and case-insensitively unique. Offers select suppliers by ID. Record each authorisation's title, reference, category, expiry and review decision; admins can attach or replace a private document per authorisation during review.
 
 Verify a supplier only after review. An active offer requires an active canonical product, a nonempty output unit, explicit positive units per pack, `VERIFIED` supplier status and a current `APPROVED` authorisation covering the category. Suspension or document expiry hides that supplier's offers on the next catalogue/advisory request and blocks cart additions and checkout. Other eligible offers for the same product remain available.
 
@@ -170,7 +170,7 @@ Customers can cancel their own `PENDING_PAYMENT` orders from order history with 
 
 At `/admin/orders`, shipment transitions are `CONFIRMED → PACKED → SHIPPED → DELIVERED`. Every item must already have an allocated batch; pending-payment and cancelled orders are blocked. Shipping requires carrier and tracking number. Shipment timestamps and aggregate order states (including partial shipment) are maintained transactionally with audit records and version checks. Customers see carrier, tracking number, delivery time and allocated batch in history. There is no courier API integration.
 
-Delivered shipments support one quality report per order item with description and optional evidence reference (file uploads are not implemented). Reports snapshot the actual order batch and category. `ARRIVED_DEAD` is limited to Predator Mites and Trichogramma Cards; `DEFECTIVE_LURE_OR_TRAP` is limited to Pheromone Traps. All categories support transit damage and expired-on-arrival reports. Ownership and delivery status are checked server-side.
+Delivered shipments support one quality report per order item with description and an optional evidence reference and one optional file accessible to the reporter and admins. Reports snapshot the actual order batch and category. `ARRIVED_DEAD` is limited to Predator Mites and Trichogramma Cards; `DEFECTIVE_LURE_OR_TRAP` is limited to Pheromone Traps. All categories support transit damage and expired-on-arrival reports. Ownership and delivery status are checked server-side.
 
 Admins review reports at the bottom of `/admin/orders`, progress to `UNDER_REVIEW` or `RESOLVED`, and record notes and an outcome: replacement recommended, refund recommended, or rejected. These are review decisions only; no money is transferred and no replacement order is generated. Claim windows/refund policies remain unconfigured. Customer history displays the report and review outcome.
 

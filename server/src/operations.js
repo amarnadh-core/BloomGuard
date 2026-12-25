@@ -1,11 +1,12 @@
 import mongoose from 'mongoose';
+import { attachmentInfo, parseFiles, prepareFile, storeFile } from './attachments.js';
 
 const Incident = mongoose.model('Incident', new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   order: { type: mongoose.Schema.Types.ObjectId, required: true }, splitId: mongoose.Schema.Types.ObjectId,
   itemId: { type: mongoose.Schema.Types.ObjectId, required: true }, productName: String, batchId: String, category: String,
   type: { type: String, enum: ['ARRIVED_DEAD', 'DEFECTIVE_LURE_OR_TRAP', 'DAMAGED_IN_TRANSIT', 'EXPIRED_ON_ARRIVAL'], required: true },
-  description: String, evidenceReference: String,
+  description: String, evidenceReference: String, attachment: attachmentInfo,
   status: { type: String, enum: ['OPEN', 'UNDER_REVIEW', 'RESOLVED'], default: 'OPEN' },
   resolution: String, outcome: { type: String, enum: ['NONE', 'REPLACEMENT_RECOMMENDED', 'REFUND_RECOMMENDED', 'REJECTED'], default: 'NONE' },
   reviewedBy: mongoose.Schema.Types.ObjectId, resolvedAt: Date
@@ -53,7 +54,7 @@ export function installCustomerOperations(app) {
     if (!await mongoose.model('Order').exists({ _id: req.params.id, owner: req.auth.sub })) throw fail(404, 'Order not found.');
     res.json({ data: await Incident.find({ order: req.params.id, owner: req.auth.sub }).sort({ createdAt: -1 }) });
   }));
-  app.post('/api/v1/orders/:id/incidents', route(async (req, res) => {
+  app.post('/api/v1/orders/:id/incidents', parseFiles, route(async (req, res) => {
     validId(req.params.id); validId(req.body?.itemId);
     const description = text(req.body?.description, 'Description');
     const evidenceReference = req.body?.evidenceReference || '';
@@ -68,7 +69,9 @@ export function installCustomerOperations(app) {
       if (split.status !== 'DELIVERED') throw fail(409, 'Quality reports are available after this shipment is delivered.');
       if (!item.batchId) throw fail(409, 'This item has no allocated batch. Contact support for traceability review.');
       if (!incidentTypes(item.category).includes(req.body.type)) throw fail(400, 'Report type does not apply to this product category.');
-      [result] = await Incident.create([{ owner: req.auth.sub, order: order._id, splitId: split._id, itemId: item._id, productName: item.name, batchId: item.batchId, category: item.category, type: req.body.type, description, evidenceReference }], { session });
+      const file = await prepareFile(req.body.upload);
+      const attachment = await storeFile(file, 'incident', req.auth.sub, session);
+      [result] = await Incident.create([{ owner: req.auth.sub, order: order._id, splitId: split._id, itemId: item._id, productName: item.name, batchId: item.batchId, category: item.category, type: req.body.type, description, evidenceReference, attachment }], { session });
       await audit(session, req.auth.sub, 'QUALITY_REPORTED', null, result.toObject());
     });
     res.status(201).json({ data: result });
