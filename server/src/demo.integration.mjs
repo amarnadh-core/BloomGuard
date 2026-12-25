@@ -127,6 +127,18 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
   const stock = () => Offer.find({ _id: { $in: ids } }).sort('_id').select('batches').lean();
   const initial = await stock();
   assert.equal(initial.length, 2);
+  await t.test('basket rejects structured quantities and safely replaces the same offer', async () => {
+    const path = '/cart/items/' + ids[0];
+    await request(path, 400, token, 'PUT', { quantity: { $gt: 0 } });
+    await request(path, 400, token, 'PUT', { quantity: [{ $set: { quantity: 99 } }] });
+    await request(path, 200, token, 'PUT', { quantity: 1 });
+    await request(path, 200, token, 'PUT', { quantity: 2 });
+    const savedCart = await Cart.findOne({ owner }).lean();
+    assert.equal(savedCart.items.length, 1);
+    assert.equal(savedCart.items[0].quantity, 2);
+    await request(path, 200, token, 'PUT', { quantity: 0 });
+    assert.equal((await Cart.findOne({ owner })).items.length, 0);
+  });
   for (const [index, id] of ids.entries()) {
     assert.ok(product.offers.some(offer => offer._id === id));
     await request('/cart/items/' + id, 200, token, 'PUT', { quantity: 2 - index });

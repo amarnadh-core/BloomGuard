@@ -9,6 +9,11 @@ MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Sto
 
 ## Run locally
 
+Use Node.js 24 LTS to match the regression runners. The API uses Mongoose 9
+and the storefront uses Next.js 16. Run `npm ci` at the repository root for a
+reproducible installation. Run `npm audit` to review the complete dependency tree.
+The checkout job fails when npm reports a high or critical production advisory.
+
 ### Regression checks
 
 Run `npm test` for fast catalogue and checkout calculations. GitHub Actions runs these,

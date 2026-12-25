@@ -61,11 +61,11 @@ export function installCart(app, requireAuth, requireRole) {
         updatedAt: '$$NOW'
       } }];
       try {
-        await Cart.updateOne({ owner }, update, { upsert: true });
+        await Cart.updateOne({ owner }, update, { upsert: true, updatePipeline: true });
       } catch (error) {
         // A simultaneous first add can create the owner's cart first.
         if (error.code !== 11000) throw error;
-        await Cart.updateOne({ owner }, update);
+        await Cart.updateOne({ owner }, update, { updatePipeline: true });
       }
       res.json({ ok: true, data });
     } catch (error) { if (error.status) return res.status(error.status).json({ error: { message: error.message } }); next(error); }

@@ -45,7 +45,11 @@ export function installOrders(app, requireAuth, requireRole) {
   app.post('/api/v1/addresses', route(async (req, res) => res.status(201).json({ data: await Address.create({ ...readAddress(req.body), owner: req.auth.sub }) })));
   app.put('/api/v1/addresses/:id', route(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw fail(400, 'Invalid address ID.');
-    const data = await Address.findOneAndUpdate({ _id: req.params.id, owner: req.auth.sub }, { $set: readAddress(req.body) }, { new: true, runValidators: true });
+    const data = await Address.findOneAndUpdate(
+      { _id: req.params.id, owner: req.auth.sub },
+      { $set: readAddress(req.body) },
+      { returnDocument: 'after', runValidators: true }
+    );
     if (!data) throw fail(404, 'Address not found.'); res.json({ data });
   }));
   app.delete('/api/v1/addresses/:id', route(async (req, res) => {
