@@ -1,0 +1,72 @@
+# BloomGuard project checklist
+
+Baseline v1 uses the workflows documented in [README](README.md) and the agreed backlog through `fab01f7`. The original PRD was unavailable for this review. This is a working scope for the project, subject to reconciliation with that document.
+
+Run `npm run progress` for current totals. Each ID counts once, regardless of effort. Active scope excludes held items. Full scope includes them. These percentages measure completed milestones, not time remaining or readiness to launch.
+
+## Next milestone
+
+**F01 — Demo batch allocation.** Use a fictional order in an isolated demo environment. Keep real unpaid orders blocked. F02 will then exercise the existing shipment and report screens from that starting point.
+
+## Implemented workflows
+
+The evidence column identifies where to check the implementation. Existing verification scripts are references, not a claim that every script ran at baseline.
+
+### Customer experience
+
+- [x] C01 Customers can register, sign in and access their own records. Suspended accounts are denied. Evidence — `server/src/demo.integration.mjs`.
+- [x] C02 Customers can filter published products and compare eligible supplier offers on a detail page. Evidence — `server/src/verify-catalogue.mjs` and `server/src/verify-offers.js`.
+- [x] C03 Signed-in carts persist quantity changes and enforce order limits. Evidence — `server/src/verify-cart.js`.
+- [x] C04 Customers can manage delivery addresses and retain the original delivery details on an order. Evidence — `server/src/verify-orders.js`.
+- [x] C05 Checkout handles price and availability changes, splits unpaid orders by supplier and prevents duplicates on retry. Evidence — `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
+- [x] C06 Customers can view order history and cancel their own unpaid orders with a reason. Evidence — `server/src/verify-operations.js`.
+
+### Administration and product guidance
+
+- [x] A01 Admins can manage product publication, supplier offers, inventory batches and expiry checks. Evidence — `server/src/verify-admin.js` and `server/src/verify-offers.js`.
+- [x] A02 Supplier review controls offer eligibility by category, approval and expiry. Evidence — `server/src/verify-suppliers.js`.
+- [x] A03 Admins can save and replace private supplier documents. Customers cannot retrieve them. Evidence — `80d18a6` and `server/src/demo.integration.mjs`.
+- [x] A04 Admins can publish advisory rules and customers can request matching recommendations or see a no-match result. Evidence — `server/src/verify-advisory.js`.
+- [x] A05 Admins can publish articles and FAQs while drafts stay private. Evidence — `server/src/verify-content.js`.
+
+### Delivery and reporting
+
+- [x] D01 Admins can progress an already confirmed, batch-assigned shipment through packing, tracking and delivery. Evidence — `server/src/verify-operations.js`. New unpaid orders stop before this step.
+- [x] D02 Customers can report a delivered item with private evidence, optional category-specific condition and validated pack count. Admins can review it and customers can see the outcome. Evidence — `80d18a6`, `fab01f7`, `tests/quality.test.mjs` and `server/src/demo.integration.mjs`.
+
+### Engineering
+
+- [x] E01 Automated checks cover builds, production dependency advisories, unit checks, database writes and browser checkout. Evidence — `.github/workflows/regression.yml` and `35854fe`.
+
+## Open work
+
+- [ ] F01 Demo batch allocation — assign eligible stock to a fictional order, enforce expiry and available quantity, prevent duplicate allocation on retry and verify that real unpaid orders remain blocked.
+- [ ] F02 Demo delivery walkthrough — exercise two supplier shipments independently through tracking and delivery, submit a quality report, verify the review from both accounts and clean up fixtures in an automated browser check.
+- [ ] F03 Shipping — agree delivery rules and verify charges for single and split orders at checkout and in saved orders.
+- [ ] F04 Tax — approve applicable rules and rounding, then verify item, supplier and order totals including shipping against agreed examples.
+- [ ] F05 Claims — approve reporting windows and outcomes, enforce deadlines and show customers the next step for replacement or refund recommendations.
+- [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
+- [ ] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
+- [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
+- [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
+
+## Payment on hold
+
+Resume only when the project owner explicitly lifts the hold. Demo fixtures must never confirm a real payment.
+
+- [ ] P01 [HOLD] Gateway checkout — verify success, failure and cancellation in a provider sandbox using the saved order total.
+- [ ] P02 [HOLD] Payment confirmation — verify signed notifications, reject invalid events and handle retries without duplicate stock allocation or dispatch.
+- [ ] P03 [HOLD] Financial aftercare — approve paid cancellation and refund rules, reconcile test transactions and verify customer and admin histories.
+
+## Update rules
+
+1. Update this file in the same change as each milestone. Check a row only when its acceptance criteria pass and add the test, commit or review record. Keep partial work unchecked and record the gap.
+2. Reopen a failed milestone using its existing ID. Keep the original ID when improving an existing feature. Record proposed scope separately until agreed.
+3. Run `npm run progress` and append a dated entry when a count, hold or scope changes. Include both totals, the IDs changed and the reason. Record a new baseline version when scope changes. Preserve earlier entries.
+4. Report the result with the next open ID. Keep production gates visible even when the count is high.
+
+## Progress history
+
+| Baseline | Change | Active | Full | Held |
+| --- | --- | --- | --- | --- |
+| v1 · fab01f7 | Initial inventory through browser-tested quality reports | 14/23 (60.9%) | 14/26 (53.8%) | P01–P03 |

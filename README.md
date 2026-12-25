@@ -2,6 +2,8 @@
 
 MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Store PRD.
 
+See the [project checklist](PROGRESS.md) for the current baseline, evidence and next milestone. Run `npm run progress` to calculate completion from the checklist.
+
 ## Stack
 
 - `web/`: Next.js + React responsive storefront and advisory UI
