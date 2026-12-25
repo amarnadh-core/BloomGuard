@@ -20,10 +20,10 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -35,7 +35,7 @@ jobs:
           NEXT_PUBLIC_DEMO_MODE: '1'
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: checkout-screenshots
@@ -48,10 +48,10 @@ jobs:
     env:
       DEMO_MONGODB_URI: mongodb://127.0.0.1:27017/bloomguard_demo?directConnection=true&replicaSet=rs0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -59,12 +59,30 @@ jobs:
       - name: Start an isolated single-node replica set for checkout transactions
         run: |
           docker run -d --name demo-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
-          for attempt in {1..30}; do
-            if docker exec demo-mongo mongosh --quiet --eval 'db.adminCommand({ping:1})'; then break; fi
-            sleep 1
-          done
-          docker exec demo-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
-          docker exec demo-mongo mongosh --quiet --eval 'assert.soon(() => db.hello().isWritablePrimary, "No primary", 30000)'
+          node --input-type=module <<'NODE'
+          import { MongoClient } from 'mongodb';
+          const client = new MongoClient('mongodb://127.0.0.1:27017/?directConnection=true', {
+            serverSelectionTimeoutMS: 45000
+          });
+          try {
+            await client.connect();
+            const admin = client.db('admin');
+            await admin.command({
+              replSetInitiate: { _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] }
+            });
+          } finally {
+            await client.close();
+          }
+          const replica = await MongoClient.connect('mongodb://127.0.0.1:27017/?replicaSet=rs0', { serverSelectionTimeoutMS: 45000 });
+          try {
+            await replica.db().command({ ping: 1 });
+          } finally {
+            await replica.close();
+          }
+          NODE
+      - name: Show database startup diagnostics
+        if: failure()
+        run: docker logs --tail 30 demo-mongo
       - run: npm run seed:demo --workspace server
       - run: npm run test:integration
       - run: npm run test:demo
