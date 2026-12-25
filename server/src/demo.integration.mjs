@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { randomUUID, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import { config } from 'dotenv';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { reviewBasket } from '../../shared/order-review.mjs';
+
+config({ path: new URL('../.env', import.meta.url) });
+const database = 'bloomguard_demo';
+const configured = process.env.DEMO_MONGODB_URI || process.env.MONGODB_URI;
+if (!configured) throw new Error('Configure a demo MongoDB connection in server/.env.');
+const uri = new URL(configured);
+if (process.env.DEMO_MONGODB_URI && uri.pathname !== '/' + database) {
+  throw new Error('DEMO_MONGODB_URI must explicitly select bloomguard_demo.');
+}
+uri.pathname = '/' + database;
+process.env.MONGODB_URI = uri.href;
+process.env.JWT_SECRET = randomBytes(48).toString('hex');
+process.env.VERCEL = '1';
+const { app } = await import('./index.js');
+const { User, Address, Cart, Order, Offer } = mongoose.models;
+
+test('BloomGuard demo customer and unpaid checkout', async t => {
+  const credentials = [0, 1].map(() => ({
+    name: 'Fictional Integration Buyer',
+    email: 'integration-' + randomUUID() + '@example.invalid',
+    password: randomBytes(24).toString('base64url')
+  }));
+  const emails = credentials.map(user => user.email);
+  const api = app.listen(0, '127.0.0.1');
+  t.after(async () => {
+    api.close();
+    try {
+      if (mongoose.connection.name !== database) return;
+      const ids = await User.find({ email: { $in: emails } }).distinct('_id');
+      const owner = { $in: ids };
+      for (const model of [Order, Cart, Address]) {
+        await model.deleteMany({ owner });
+        assert.equal(await model.countDocuments({ owner }), 0);
+      }
+      await User.deleteMany({ _id: owner, email: { $in: emails } });
+      assert.equal(await User.countDocuments({ email: { $in: emails } }), 0);
+      t.diagnostic('Verified cleanup of this run’s users, addresses, carts and orders.');
+    } finally {
+      await mongoose.disconnect();
+    }
+  });
+  await once(api, 'listening');
+  await mongoose.connect(process.env.MONGODB_URI, { dbName: database, serverSelectionTimeoutMS: 10000 });
+  assert.equal(mongoose.connection.name, database);
+  const base = 'http://127.0.0.1:' + api.address().port + '/api/v1';
+  async function request(path, status, token, method = 'GET', body, key) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (key) headers['Idempotency-Key'] = key;
+    const response = await fetch(base + path, { method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    const payload = await response.json();
+    assert.equal(response.status, status, method + ' ' + path + ' returned ' + response.status);
+    return payload.data;
+  }
+
+  const [buyer, other] = credentials;
+  await t.test('published demo content, supplier choices and missing advisory coverage', async () => {
+    const products = await request('/products', 200);
+    for (const id of ['101', '102', '103']) {
+      const product = products.find(item => item._id === id.padStart(24, '0'));
+      assert.ok(product?.name.startsWith('Demo'), 'Missing fictional product ' + id);
+      assert.ok(product.offers.some(offer => offer.availablePacks >= offer.minOrderQuantity));
+      if (id === '101') assert.ok(new Set(product.offers.map(offer => offer.supplierId)).size >= 2);
+    }
+    const content = await request('/content', 200);
+    for (const id of ['401', '402']) {
+      const record = content.find(item => item._id === id.padStart(24, '0'));
+      assert.ok(record?.title.trim() && record.body.trim(), 'Missing demo learning record ' + id);
+    }
+    const rows = await request('/advisory/reference', 200);
+    assert.ok(rows.every(row => row.crop?.trim() && row.pest?.trim() && row.environment?.trim()));
+    const response = await fetch(base + '/advisory/recommend', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ crop: 'Fixture ' + randomUUID(), pest: 'Fictional pest', environment: 'Greenhouse', area: 1, unit: 'sq m' }),
+      signal: AbortSignal.timeout(20000)
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.status, 'NO_MATCH');
+    assert.deepEqual(result.recommendations, []);
+  });
+  const created = await request('/auth/register', 201, null, 'POST', { ...buyer, role: 'ADMIN' });
+  const second = await request('/auth/register', 201, null, 'POST', other);
+  const owner = created.user.id;
+  await t.test('registration stores a customer with a hashed password and rejects duplicate email', async () => {
+    assert.equal(created.user.role, 'CUSTOMER');
+    assert.equal('passwordHash' in created.user, false);
+    const row = await User.findById(owner).lean();
+    assert.equal(row.role, 'CUSTOMER');
+    assert.ok(await bcrypt.compare(buyer.password, row.passwordHash));
+    await request('/auth/register', 409, null, 'POST', { ...buyer, email: buyer.email.toUpperCase() });
+    assert.equal(await User.countDocuments({ email: buyer.email }), 1);
+  });
+  const { token } = await request('/auth/login', 200, null, 'POST', { email: buyer.email, password: buyer.password });
+  await t.test('login, session verification, admin boundary and suspended user', async () => {
+    await request('/auth/login', 401, null, 'POST', { ...buyer, password: randomUUID() });
+    await request('/auth/me', 401);
+    await request('/auth/me', 401, 'invalid.token');
+    assert.equal((await request('/auth/me', 200, token)).user.id, owner);
+    await request('/admin/health', 403, token);
+    await User.updateOne({ _id: second.user.id }, { $set: { status: 'SUSPENDED' } });
+    await request('/auth/me', 401, second.token);
+    await request('/auth/login', 403, null, 'POST', other);
+    await User.updateOne({ _id: second.user.id }, { $set: { status: 'ACTIVE' } });
+  });
+  const address = { name: buyer.name, phone: '0000000000', line1: 'Demo Road', line2: 'Test Unit B', city: 'Example City', state: 'Demo State', postalCode: '560001' };
+  const saved = await request('/addresses', 201, token, 'POST', address);
+  await t.test('private addresses and real MongoDB writes', async () => {
+    assert.equal((await Address.findOne({ owner }).lean()).line2, address.line2);
+    await request('/addresses', 400, token, 'POST', { ...address, postalCode: '123' });
+    assert.equal(await Address.countDocuments({ owner }), 1);
+    assert.equal((await request('/addresses', 200, second.token)).length, 0);
+    await request('/addresses/' + saved._id, 404, second.token, 'PUT', address);
+    await request('/addresses/' + saved._id, 404, second.token, 'DELETE');
+  });
+  const product = (await request('/products', 200)).find(row => row._id === '101'.padStart(24, '0'));
+  assert.ok(product, 'Run the demo seed to load the fictional monitor kit.');
+  const ids = ['3101', '3104'].map(value => value.padStart(24, '0'));
+  const stock = () => Offer.find({ _id: { $in: ids } }).sort('_id').select('batches').lean();
+  const initial = await stock();
+  assert.equal(initial.length, 2);
+  for (const [index, id] of ids.entries()) {
+    assert.ok(product.offers.some(offer => offer._id === id));
+    await request('/cart/items/' + id, 200, token, 'PUT', { quantity: 2 - index });
+  }
+  const cart = await request('/cart', 200, token);
+  assert.equal(cart.length, 2);
+  assert.equal((await Cart.findOne({ owner })).items.length, 2);
+  assert.equal((await request('/cart', 200, second.token)).length, 0);
+  const { lines, subtotalPaise } = reviewBasket(cart);
+  const body = { addressId: saved._id, review: lines, subtotalPaise: 1 };
+  const key = randomUUID();
+  await t.test('stale prices and foreign addresses leave the basket and orders intact', async () => {
+    await request('/orders', 404, second.token, 'POST', body, randomUUID());
+    await request('/orders', 409, token, 'POST', { ...body, review: lines.map(line => ({ ...line, unitPricePaise: 1 })) }, key);
+    for (const change of [{ quantity: 99 }, { packLabel: 'Different pack' }, { offerId: ids[1] }]) {
+      const altered = [{ ...lines[0], ...change }, lines[1]];
+      await request('/orders', 409, token, 'POST', { ...body, review: altered }, randomUUID());
+    }
+    assert.equal(await Order.countDocuments({ owner }), 0);
+    assert.equal((await Cart.findOne({ owner })).items.length, 2);
+  });
+  const order = await request('/orders', 201, token, 'POST', body, key);
+  await t.test('unpaid checkout persists two supplier groups, clears the cart and handles retries', async () => {
+    const stored = await Order.findOne({ owner, _id: order._id }).lean();
+    assert.equal(stored.status, 'PENDING_PAYMENT');
+    assert.equal(stored.splits.length, 2);
+    assert.equal(new Set(stored.splits.map(split => String(split.supplierId))).size, 2);
+    assert.ok(stored.splits.every(split => split.status === 'PENDING_PAYMENT'));
+    assert.equal(stored.subtotalPaise, subtotalPaise);
+    assert.equal(stored.address.line2, address.line2);
+    assert.equal((await Cart.findOne({ owner })).items.length, 0);
+    assert.equal((await request('/orders', 201, token, 'POST', body, key))._id, order._id);
+    assert.equal(await Order.countDocuments({ owner }), 1);
+    await request('/orders/' + order._id, 404, second.token);
+    await request('/orders/' + order._id + '/cancel', 404, second.token, 'POST', { reason: 'Fictional ownership check' });
+    assert.equal((await Order.findById(order._id)).status, 'PENDING_PAYMENT');
+    assert.equal((await request('/orders', 200, second.token)).length, 0);
+    assert.deepEqual(await stock(), initial);
+  });
+});

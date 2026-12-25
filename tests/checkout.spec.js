@@ -1,0 +1,179 @@
+const { test, expect } = require('@playwright/test');
+
+// Each browser context gets its own fictional supplier offers and basket.
+async function mockShop(page, { changedPrice = false, refreshFailure = false, shortage = false } = {}) {
+  const offers = [
+    { _id: 'a', supplier: 'Meadow', price: 450, unitsPerPack: 5 },
+    { _id: 'b', supplier: 'Canopy', price: 790, unitsPerPack: 10 }
+  ].map(offer => ({
+    ...offer, supplierId: offer._id, availablePacks: 60, minOrderQuantity: 1,
+    packLabel: `${offer.unitsPerPack} traps per pack`
+  }));
+  const product = {
+    _id: 'kit', name: 'Demo Kit', targetPests: ['Demo pest'],
+    category: 'PHEROMONE_TRAP', outputUnit: 'traps', offers
+  };
+  const session = { token: 'fictional-session', user: { name: 'Test Buyer', role: 'CUSTOMER' } };
+  const basket = new Map();
+  const orders = [];
+  const addresses = [];
+  const submissions = [];
+
+  await page.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin !== 'http://127.0.0.1:3199') return route.abort();
+    if (!url.pathname.startsWith('/api/v1/')) return route.continue();
+    const path = url.pathname.slice('/api/v1'.length);
+    const send = data => route.fulfill({ json: { data } });
+    if (path === '/products') return send([product]);
+    if (path === '/advisory/reference') return send([]);
+    if (path === '/auth/login') return send(session);
+    if (req.headers().authorization !== 'Bearer ' + session.token) return route.fulfill({ status: 401, json: {} });
+    if (path === '/auth/me') return send({ user: session.user });
+    if (path === '/cart') {
+      if (refreshFailure && submissions.length) {
+        refreshFailure = false;
+        return route.fulfill({ status: 503, json: { error: { message: 'Basket temporarily unavailable.' } } });
+      }
+      return send([...basket.values()]);
+    }
+    if (path.startsWith('/cart/items/') && req.method() === 'PUT') {
+      const offer = offers.find(item => item._id === path.split('/').pop());
+      const item = { ...offer, name: product.name, quantity: req.postDataJSON().quantity };
+      basket.set(offer._id, item);
+      return send(item);
+    }
+    if (path === '/addresses' && req.method() === 'POST') {
+      addresses.push({ ...req.postDataJSON(), _id: 'fictional-address' });
+      return send(addresses[0]);
+    }
+    if (path === '/addresses') return send(addresses);
+    if (path === '/orders' && req.method() === 'POST') {
+      submissions.push({ ...req.postDataJSON(), key: req.headers()['idempotency-key'] });
+      if (shortage) {
+        basket.get('a').availablePacks = 1;
+        return route.fulfill({ status: 409, json: { error: { message: 'Insufficient stock.' } } });
+      }
+      if (changedPrice && submissions.length === 1) {
+        basket.get('a').price = 500;
+        return route.fulfill({ status: 409, json: { error: { message: 'Prices changed. Review your basket again.' } } });
+      }
+      const splits = [...basket.values()].map(item => ({
+        _id: item._id, supplier: item.supplier, status: 'PENDING_PAYMENT',
+        items: [{ ...item, totalPaise: item.quantity * item.price * 100 }],
+        subtotalPaise: item.quantity * item.price * 100
+      }));
+      orders.push({ _id: 'test-order', createdAt: new Date().toISOString(), address: addresses[0],
+        status: 'PENDING_PAYMENT', splits, subtotalPaise: splits.reduce((sum, split) => sum + split.subtotalPaise, 0) });
+      basket.clear();
+      return send(orders[0]);
+    }
+    if (path === '/orders') return send(orders);
+    if (path === '/orders/test-order/incidents') return send([]);
+    return route.fulfill({ status: 404, json: { error: { message: 'Unexpected test request' } } });
+  });
+  return submissions;
+}
+
+async function openReview(page) {
+  const button = name => page.getByRole('button', { name, exact: true });
+  await page.goto('/');
+  await button('My account').click();
+  await page.getByLabel('Email', { exact: true }).fill('buyer@example.invalid');
+  await page.getByLabel('Password', { exact: true }).fill('fictional-test-only');
+  await button('Sign in').click();
+  await expect(button('My orders')).toBeVisible();
+  const add = button('Add Demo Kit from Meadow');
+  await add.click();
+  await add.click();
+  await page.getByRole('combobox', { name: 'Supplier offer' }).selectOption('b');
+  await button('Add Demo Kit from Canopy').click();
+  await button('Basket 3').click();
+  await expect(page.getByRole('heading', { name: '2 line items' })).toBeVisible();
+  await page.getByRole('button', { name: /Continue to checkout/ }).click();
+  const create = button('Create unpaid order');
+  await expect(create).toBeDisabled();
+  await button('Add address').click();
+  const address = {
+    'Recipient name': 'Test Buyer', Phone: '0000000000', 'Street address': 'Demo Lane',
+    'Address line 2 (optional)': 'Test Unit B', City: 'Test City', State: 'Test State', 'PIN code': '123'
+  };
+  for (const [label, value] of Object.entries(address)) {
+    await page.getByLabel(label, { exact: true }).fill(value);
+  }
+  await button('Save address').click();
+  await expect(create).toBeDisabled();
+  await page.getByLabel('PIN code').fill('560001');
+  await button('Save address').click();
+  await expect(create).toBeEnabled();
+  const dialog = page.getByRole('dialog');
+  for (const amount of ['₹900.00', '₹790.00', '₹1,690.00']) await expect(dialog).toContainText(amount);
+  return { create, dialog };
+}
+
+test('signed-in customer reviews two suppliers and creates one unpaid order', async ({ page }) => {
+  const submissions = await mockShop(page);
+  const { create, dialog } = await openReview(page);
+  await create.click();
+  await expect(dialog.getByRole('article')).toContainText('PENDING PAYMENT');
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0].key).toBeTruthy();
+  expect(submissions[0].addressId).toBe('fictional-address');
+  expect(submissions[0].review).toEqual(expect.arrayContaining([
+    { offerId: 'a', quantity: 2, unitPricePaise: 45000, packLabel: '5 traps per pack' },
+    { offerId: 'b', quantity: 1, unitPricePaise: 79000, packLabel: '10 traps per pack' }
+  ]));
+  await page.reload();
+  await page.getByRole('button', { name: 'My orders' }).click();
+  await expect(page.getByRole('button', { name: 'Basket 0' })).toBeVisible();
+  const history = dialog.getByRole('article');
+  await expect(history).toHaveCount(1);
+  await expect(history).toContainText('Test Unit B');
+  await expect(history).toContainText('5 traps per pack × 2');
+  await expect(history).toContainText('10 traps per pack × 1');
+  await expect(history).toContainText('₹1,690.00');
+});
+
+test('a price conflict keeps checkout open and the basket intact', async ({ page }) => {
+  const submissions = await mockShop(page, { changedPrice: true });
+  const { create, dialog } = await openReview(page);
+  await create.click();
+  await expect(dialog.getByRole('alert')).toContainText('Prices changed');
+  await expect(dialog.getByRole('article')).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+  await expect(create).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Refresh basket' }).click();
+  await expect(dialog).toContainText('₹1,790.00');
+  await expect(dialog.getByRole('radio')).toBeChecked();
+  expect(submissions).toHaveLength(1);
+  await create.click();
+  await expect(dialog.getByRole('article')).toContainText('₹1,790.00');
+  expect(submissions).toHaveLength(2);
+  expect(submissions[1].review.find(line => line.offerId === 'a').unitPricePaise).toBe(50000);
+  expect(submissions[1].addressId).toBe(submissions[0].addressId);
+});
+
+test('a failed refresh can be retried without resubmitting the order', async ({ page }) => {
+  const submissions = await mockShop(page, { changedPrice: true, refreshFailure: true });
+  const { create, dialog } = await openReview(page);
+  await create.click();
+  const retry = dialog.getByRole('button', { name: 'Refresh basket' });
+  await retry.click();
+  await expect(dialog.getByRole('alert')).toContainText('temporarily unavailable');
+  await expect(create).toBeDisabled();
+  await retry.click();
+  await expect(dialog.getByRole('status')).toContainText('₹1,790.00');
+  await expect(create).toBeEnabled();
+  expect(submissions).toHaveLength(1);
+});
+
+test('a refresh with insufficient stock keeps checkout blocked', async ({ page }) => {
+  const submissions = await mockShop(page, { shortage: true });
+  const { create, dialog } = await openReview(page);
+  await create.click();
+  await dialog.getByRole('button', { name: 'Refresh basket' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Review your basket');
+  await expect(create).toBeDisabled();
+  expect(submissions).toHaveLength(1);
+});

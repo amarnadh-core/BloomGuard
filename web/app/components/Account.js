@@ -14,7 +14,9 @@ export default function Account({ user, onSession, api }) {
       const response = await fetch(`${api}/api/v1/auth/${register ? 'register' : 'login'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error?.message || 'Sign in failed.');
-      await onSession(payload.data); setOpen(false);
+      await onSession(payload.data);
+      setRegister(false);
+      setOpen(false);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
   return <>

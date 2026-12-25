@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { resolveOffer, isEligibleOffer, availablePacks } from './offers.js';
 import { installCustomerOperations } from './operations.js';
+import { matchesReview } from '../../shared/order-review.mjs';
 
 const addressFields = {
   name: { type: String, required: true, maxlength: 100 }, phone: { type: String, required: true },
@@ -85,6 +86,9 @@ export function installOrders(app, requireAuth, requireRole) {
           split.subtotalPaise += totalPaise;
         }
         const splits = [...groups.values()];
+        if (req.body.review !== undefined && !matchesReview(req.body.review, splits)) {
+          throw fail(409, 'Your basket, pack details or prices changed. Refresh your basket and review it again.');
+        }
         const snapshot = Object.fromEntries(Object.keys(addressFields).map(key => [key, address[key]]));
         [result] = await Order.create([{ owner: req.auth.sub, checkoutKey, address: snapshot, splits, subtotalPaise: splits.reduce((sum, split) => sum + split.subtotalPaise, 0) }], { session });
         cart.items = []; await cart.save({ session });

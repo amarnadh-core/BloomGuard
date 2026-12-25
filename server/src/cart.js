@@ -4,7 +4,7 @@ import { resolveOffer, isEligibleOffer, availablePacks } from './offers.js';
 function cartLine(id, quantity, offer, product, supplier) {
   return {
     _id: id, offerId: id, productId: product?._id,
-    name: product?.name || 'Unavailable product', supplier: supplier?.name || 'Unavailable supplier',
+    name: product?.name || 'Unavailable product', supplierId: supplier?._id, supplier: supplier?.name || 'Unavailable supplier',
     price: offer.price, packLabel: offer.packLabel, quantity,
     minOrderQuantity: offer.minOrderQuantity, availablePacks: availablePacks(offer),
     unavailable: !isEligibleOffer(offer, product, supplier)

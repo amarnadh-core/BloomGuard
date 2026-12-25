@@ -2,6 +2,10 @@
   "name": "precision-pollination-platform",
   "private": true,
   "scripts": {
+    "test": "node --test tests/*.test.mjs server/src/verify-catalogue.mjs",
+    "test:demo": "playwright test --config playwright.demo.config.js",
+    "test:integration": "node --test server/src/demo.integration.mjs",
+    "test:e2e": "playwright test",
     "dev": "concurrently \"npm run dev --workspace web\" \"npm run dev --workspace server\"",
     "build": "npm run build --workspace web",
     "start": "concurrently \"npm run start --workspace web\" \"npm run start --workspace server\""
@@ -11,6 +15,7 @@
     "server"
   ],
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.1.2"
   },
   "dependencies": {

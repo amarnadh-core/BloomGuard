@@ -9,6 +9,48 @@ MVP foundation for the Precision Pollination & Beneficial Insect Bio-Control Sto
 
 ## Run locally
 
+### Regression checks
+
+Run `npm test` for fast catalogue and checkout calculations. GitHub Actions runs these,
+the storefront production build, desktop and mobile checkout tests, and the API and
+browser integration suites on pull requests, pushes to main and manual runs.
+The database job seeds a temporary MongoDB replica set on the runner. It needs no
+Atlas credentials. See **Actions → BloomGuard regression** for the results.
+Vercel deploys independently on push. To gate future merges, require both
+`checkout` and `database` checks in GitHub branch protection.
+
+### Browser checkout tests
+
+Run `npm ci` from the repository root on a fresh checkout. On Windows the runner uses Edge if installed at its standard location. Otherwise install Chromium with `npx playwright install chromium`.
+
+Run `npm run test:e2e` for desktop and touch-sized mobile tests. To watch a single run, use `npm run test:e2e -- --project=desktop --headed`. The runner starts a separate Next.js preview on 127.0.0.1:3199 and stops it automatically. Leave that port free.
+
+The browser intercepts API calls with fictional in-memory records. These tests cover checkout screens, request payloads and recovery from a price conflict. Live authentication, stock and database transactions require separate integration checks. Failure screenshots are in the ignored `test-results/` directory.
+
+### Authentication and database integration tests
+
+For the signed-in browser test against Atlas, run `npm run test:demo` from the repository root.
+It uses the local storefront on port 3199, a local Express instance on 4199, and the
+`bloomguard_demo` database. Leave both ports free and run the mocked browser suite separately.
+Each desktop and mobile run registers a fictional customer and temporarily lists an offer
+under the seeded Canopy Supply supplier. The test raises the price from ₹450 to ₹500,
+checks the rejected submission, refreshes the basket and places one unpaid order.
+Cleanup removes only this run's fixture records. An interrupted run can leave a
+temporary listing or fictional buyer behind. No payment credentials are needed.
+
+Run `npm run test:integration` from the repository root with Atlas access from your machine.
+The suite starts a loopback-only Express instance and uses a temporary JWT signing key.
+It uses `DEMO_MONGODB_URI` with an explicit `/bloomguard_demo` path if provided.
+Otherwise it uses the cluster from `server/.env` (`MONGODB_URI`) and selects `bloomguard_demo` for this process.
+The demo database needs the seeded Meadow and Canopy offers for Greenhouse Monitor Kit and MongoDB transaction support.
+
+The suite registers two fictional customers and verifies sign-in, access restrictions,
+address and basket persistence, rejected checkout, and a two-supplier unpaid order.
+It verifies cleanup using only the generated customer identities. A forced interruption
+can leave test rows behind. Keep this command separate from the mocked browser suite.
+
+### Local development
+
 Run `npm install`. For a new installation, copy `server/.env.example` to `server/.env`. Set `MONGODB_URI` for your database or leave it empty for in-memory authentication.
 
 Generate a private signing key once per environment with the following command.
