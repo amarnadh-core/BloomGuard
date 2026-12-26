@@ -7,6 +7,11 @@ test('admin registers a category and saves an image with a new product', async (
     const req = route.request();
     const type = new URL(req.url()).pathname.split('/').pop();
     const send = data => route.fulfill({ json: { data } });
+    if (type === 'STICKY_TRAPS' && req.method() === 'PUT') {
+      expect(req.postDataJSON().previous).toBe('Sticky traps');
+      registry.STICKY_TRAPS = req.postDataJSON().name;
+      return send({ code: type, name: registry.STICKY_TRAPS });
+    }
     if (type === 'categories') {
       if (req.method() === 'POST') {
         registry.STICKY_TRAPS = req.postDataJSON().name;
@@ -39,4 +44,9 @@ test('admin registers a category and saves an image with a new product', async (
   await page.getByRole('button', { name: 'Save product' }).click();
   await expect(page.getByRole('article').filter({ hasText: 'Demo yellow card' })).toContainText('Sticky traps');
   expect(products[0].category).toEqual('STICKY_TRAPS');
+  await page.getByText('Rename a custom category').click();
+  await page.getByRole('combobox', { name: 'Custom category' }).selectOption('STICKY_TRAPS');
+  await page.getByLabel('New display name').fill('Sticky cards');
+  await page.getByRole('button', { name: 'Save name', exact: true }).click();
+  await expect(page.getByRole('article').filter({ hasText: 'Demo yellow card' })).toContainText('Sticky cards');
 });

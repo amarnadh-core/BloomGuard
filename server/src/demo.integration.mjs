@@ -302,6 +302,14 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       await request(resource, 409, admin.token, 'POST', { name: name.toUpperCase() });
       const registry = await request(resource, 200, admin.token);
       assert.equal(registry[code], name);
+      const rename = resource + '/' + code;
+      const label = 'Yellow cards ' + randomUUID().slice(0, 8);
+      await request(rename, 403, token, 'PUT', { previous: name, name: label });
+      const renamed = await request(rename, 200, admin.token, 'PUT', { previous: name, name: label });
+      assert.equal(renamed.code, code);
+      assert.equal((await request(resource, 200, admin.token))[code], label);
+      await request(rename, 409, admin.token, 'PUT', { previous: name, name: 'Stale label' });
+      await request(resource, 409, admin.token, 'POST', { name: label });
       const sharp = (await import('sharp')).default;
       const bytes = await sharp({ create: { width: 12, height: 8, channels: 3, background: 'yellow' } }).png().toBuffer();
       const photo = { name: 'trap.png', type: 'image/png', base64: bytes.toString('base64') };

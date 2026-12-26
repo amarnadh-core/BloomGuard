@@ -3,6 +3,7 @@ import { categoryNames } from '../../shared/supplier-review.mjs';
 import { prepareFile } from './attachments.js';
 
 const Category = mongoose.model('ProductCategory', new mongoose.Schema({
+  labelKey: { type: String, unique: true, sparse: true },
   _id: String, name: { type: String, required: true }, createdBy: mongoose.Schema.Types.ObjectId
 }, { timestamps: true }));
 
@@ -17,17 +18,37 @@ export async function categoryList() {
   return { ...categoryNames, ...Object.fromEntries(custom.map(row => [row._id, row.name])) };
 }
 
-export async function createCategory(value, actor, session) {
+function categoryLabel(value) {
   const name = typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/g, ' ') : '';
   const code = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   if (name.length > 64 || !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) {
     throw invalid('Enter a category name with 2–64 characters, starting with a letter and using English letters for its code.');
   }
   const reserved = Object.values(categoryNames).some(label => label.toUpperCase() === name.toUpperCase());
-  if (reserved || Object.hasOwn(categoryNames, code) || await Category.exists({ _id: code }).session(session)) {
+  if (reserved || Object.hasOwn(categoryNames, code)) throw Object.assign(new Error('This category already exists.'), { status: 409 });
+  return { name, code };
+}
+
+export async function renameCategory(id, value, previous, session) {
+  if (typeof previous !== 'string') throw invalid('Provide the current category name.');
+  const { name, code } = categoryLabel(value);
+  const row = await Category.findById(id).session(session);
+  if (!row) throw invalid('Choose a custom category.');
+  if (row.name !== previous) throw Object.assign(new Error('Category changed. Reload before renaming.'), { status: 409 });
+  if (code !== id && await Category.exists({ _id: code }).session(session)) {
     throw Object.assign(new Error('This category already exists.'), { status: 409 });
   }
-  await Category.create([{ _id: code, name, createdBy: actor }], { session });
+  row.set({ name, labelKey: code });
+  await row.save({ session });
+  return { code: id, name };
+}
+
+export async function createCategory(value, actor, session) {
+  const { name, code } = categoryLabel(value);
+  if (await Category.exists({ _id: code }).session(session)) {
+    throw Object.assign(new Error('This category already exists.'), { status: 409 });
+  }
+  await Category.create([{ _id: code, name, labelKey: code, createdBy: actor }], { session });
   return { code, name };
 }
 

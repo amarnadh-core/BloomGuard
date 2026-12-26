@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { categoryList, createCategory, photoInput, setPhoto, sendPhoto } from './product-library.js';
+import { categoryList, createCategory, renameCategory, photoInput, setPhoto, sendPhoto } from './product-library.js';
 import { parseFiles } from './attachments.js';
 import { installSuppliers } from './suppliers.js';
 import { installAdminOffers, Offer } from './offers.js';
@@ -28,6 +28,22 @@ export function installAdmin(app, requireAuth, requireRole) {
   });
   const route = fn => async (req, res, next) => { try { await fn(req, res); } catch (error) { if (error.status || error.name === 'VersionError') return res.status(error.status || 409).json({ error: { message: error.status ? error.message : 'Product changed. Reload before saving.' } }); next(error); } };
   app.get('/api/v1/admin/categories', route(async (_req, res) => res.json({ data: await categoryList() })));
+  app.put('/api/v1/admin/categories/:code', route(async (req, res) => {
+    const code = req.params.code;
+    const previous = req.body?.previous;
+    try {
+      const saved = await mongoose.connection.transaction(async session => {
+        const after = await renameCategory(code, req.body?.name, previous, session);
+        await AuditLog.create([{ actor: req.auth.sub, action: 'CATEGORY_RENAMED',
+          before: { code, name: previous }, after }], { session });
+        return after;
+      });
+      res.json({ data: saved });
+    } catch (error) {
+      if (error.code === 11000) throw Object.assign(new Error('Category already exists.'), { status: 409 });
+      throw error;
+    }
+  }));
   app.post('/api/v1/admin/categories', route(async (req, res) => {
     let category;
     try {
