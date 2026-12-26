@@ -328,7 +328,7 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       await request(path, 200, admin.token, 'PUT', { ...review, version: current.__v, status: 'VERIFIED',
         authorisations: [{ ...doc, category: code, status: 'APPROVED', upload }] });
       const catalogue = await request('/products?category=' + code, 200, null);
-      assert.equal(catalogue[0].categoryName, name);
+      assert.equal(catalogue[0].categoryName, label);
       assert.equal(catalogue[0].photo.alt, input.photoAlt);
       const image = await fetch(url + product.photo.id);
       assert.equal(image.status, 200);
@@ -343,6 +343,32 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       const removed = await request(edit, 200, admin.token, 'PUT', { ...input, version: replacement.__v, removePhoto: true });
       assert.ok(!removed.photo);
       assert.equal((await fetch(url + replacement.photo.id)).status, 404);
+
+      const close = rename + '/close';
+      const retire = { action: 'retire', previous: label };
+      await request(close, 403, token, 'POST', retire);
+      await request(close, 400, admin.token, 'POST', retire);
+      const destination = await request(resource, 201, admin.token, 'POST', { name: 'Cards ' + randomUUID().slice(0, 8) });
+      const merge = { action: 'merge', previous: label, target: destination.code, destinationName: destination.name, count: 1 };
+      assert.equal((await request(rename + '/usage', 200, admin.token)).count, 1);
+      await request(close, 409, admin.token, 'POST', { ...merge, count: 0 });
+      const snapshot = await Order.collection.insertOne({ owner: new mongoose.Types.ObjectId(created.user.id),
+        checkoutKey: randomUUID(), splits: [{ items: [{ productId: product._id, category: code, name: input.name }] }] });
+      try {
+        const result = await request(close, 200, admin.token, 'POST', merge);
+        assert.equal(result.moved, 1);
+        assert.equal((await mongoose.models.Product.findById(product._id)).category, destination.code);
+        assert.equal((await Order.collection.findOne({ _id: snapshot.insertedId })).splits[0].items[0].category, code);
+        assert.equal(Object.hasOwn(await request(resource, 200, admin.token), code), false);
+        assert.equal((await mongoose.models.Supplier.findById(supplier._id)).authorisations[0].category, code);
+        assert.equal((await request('/products?category=' + destination.code, 200, null)).length, 0);
+        await request(resource, 409, admin.token, 'POST', { name });
+        const unused = await request(resource, 201, admin.token, 'POST', { name: 'Unused ' + randomUUID().slice(0, 8) });
+        await request(resource + '/' + unused.code + '/close', 200, admin.token, 'POST', { action: 'retire', previous: unused.name });
+        assert.equal(Object.hasOwn(await request(resource, 200, admin.token), unused.code), false);
+      } finally {
+        await Order.deleteOne({ _id: snapshot.insertedId });
+      }
     });
     const itemId = new mongoose.Types.ObjectId();
     const order = await Order.collection.insertOne({

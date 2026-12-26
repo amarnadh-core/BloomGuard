@@ -1,4 +1,5 @@
 'use client';
+import CategoryActions from './CategoryActions';
 import ProductPhoto from './ProductPhoto';
 import { encodeFile } from '../components/Attachment';
 import { categoryNames } from '../../../shared/supplier-review.mjs';
@@ -81,6 +82,14 @@ export default function Admin() {
         <button disabled={busy || !renameCode}>Save name</button>
       </form>
     </details>}
+    {custom.length > 0 && <CategoryActions key={JSON.stringify(registry)} registry={registry} custom={custom}
+      busy={busy || !!editing} request={request} run={run} onClosed={async result => {
+        setRenameCode('');
+        setNotice(result.action === 'merge'
+          ? `${result.name} merged into ${registry[result.target]}. Moved ${result.moved} ${result.moved === 1 ? 'product' : 'products'}.`
+          : `${result.name} retired. Order history preserved.`);
+        await load();
+      }} />}
     {notice && <p role="status">{notice}</p>}
     <button disabled={busy} onClick={() => setEditing({ ...empty, targetPests: [] })}>Create product</button> <button disabled={busy} onClick={() => run(async () => { await load(); setEditing(null); })}>Reload</button>
     {editing && <form key={editing._id || 'new'} onSubmit={save} style={{ display: 'grid', gap: 16, padding: 24 }}>

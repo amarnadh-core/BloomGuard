@@ -70,7 +70,7 @@ export default function ReviewQueue({ rules, categoryNames, suppliers, busy, onR
       {summary.expiring.length > 0 && <p className="supplier-warning">Renew soon · {names(summary.expiring)}</p>}
       {!authorisations.length && <p>Add an authorisation to start verification.</p>}
       <ul>{authorisations.map(doc => <li key={doc._id}>
-        <strong>{categoryNames[doc.category]}</strong> · {doc.title || 'Untitled'} · {doc.reference || 'No reference'}
+        <strong>{categoryNames[doc.category] || `Archived · ${doc.category}`}</strong> · {doc.title || 'Untitled'} · {doc.reference || 'No reference'}
         <br />{doc.status} · {Date.parse(doc.expiresAt) <= now ? 'Expired' : 'Expires'} {expiry(doc.expiresAt) || 'Date missing'}
         {!doc.attachment?.id && doc.status !== 'REJECTED' && <span className="supplier-warning"> · File missing</span>}
       </li>)}</ul>
