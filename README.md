@@ -23,8 +23,8 @@ the storefront production build, desktop and mobile checkout tests, and the API 
 browser integration suites on pull requests, pushes to main and manual runs.
 The database job seeds a temporary MongoDB replica set on the runner. It needs no
 Atlas credentials. See **Actions → BloomGuard regression** for the results.
-Vercel deploys independently on push. To gate future merges, require both
-`checkout` and `database` checks in GitHub branch protection.
+Vercel deploys independently on push. After the workflow is on main, make the
+`release-gate` check required for pull requests to main. It passes only if both `checkout` and `database` succeed. Verify enforcement with a temporary failing pull request before closing E02.
 
 ### Browser checkout tests
 
@@ -175,7 +175,7 @@ Only an admin can activate or retire a rule. Activation records the approving ac
 
 Public recommendation requests read active records from MongoDB, match the exact crop/pest/environment (case-insensitive crop and pest), and check product/offer/supplier eligibility. Areas support `sq m`, `acre` and `hectare`; quantities use `max(offer MOQ, ceil(areaSqM * outputUnitsPerSqM / offer unitsPerPack))`. Responses include offer ID, supplier, pack conversion, required packs, MOQ, source, reviewer, revision and calculation. No approved eligible match returns `NO_MATCH`; storage failure returns 503. Approval does not guarantee stock availability; checkout rechecks inventory.
 
-Run `node src/verify-advisory.js` from `server/` for approval, revision, conversion, rounding, eligibility and audit checks. It uses explicitly labelled software-test data and removes its own records.
+Run `npm run test:advisory` from the repository root with `ADVISORY_TEST_URI` pointing to a disposable local replica set, for example `mongodb://127.0.0.1:27017/bloomguard_verify?replicaSet=rs0&directConnection=true`. The verifier requires the dedicated local database, creates fictional users and revisions, tests replacement and retirement with an eligible supplier, checks public references and admin history, and cleans up its own fixtures.
 
 ## Educational content and order overview
 

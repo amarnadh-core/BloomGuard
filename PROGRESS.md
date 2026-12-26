@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**Catalogue essentials first.** Register a category, create a product with a photo, authorise the supplier for that category and publish an eligible offer. Keep [special cases](FOLLOW_UPS.md) separate. The next release includes a signed-in walkthrough after deployment. Keep payment on hold.
+**Next essential task — E02 release checks.** Require the release check on GitHub main and confirm a failing test cannot merge. F06 still needs category-specific sign-off. Keep [special cases](FOLLOW_UPS.md) separate and payments on hold.
 
 ## Implemented workflows
 
@@ -60,12 +60,16 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 - [x] A07 Upload, describe, replace and remove a product photo. Display it on the product card and detail page, with a fallback for products without photos. Evidence — `tests/product-library.spec.js`, `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
   - Live demo checked — an authenticated customer filtered Inspection Tools and opened [Folding Hand Lens (Demo)](https://bloom-guard-web.vercel.app/products/6b2faf569c6c67934a12f02e). The card and detail page loaded the same photo. Demo offer ₹249, 15 packs at publication. Photo by Simon Speed, [CC0 via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MagnifyerPartOpen.JPG).
 
+### Advisory governance
+
+- [x] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
+  - Passed in a disposable local replica set and signed-in Edge session. The second draft preserved the active record. Activation replaced it, and final retirement removed the public reference and match with an eligible supplier. Both sources and six dated events stayed visible to the admin. Customer history access returned 403. Evidence — `server/src/verify-advisory.js` and `npm run test:advisory`.
+
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
   - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
-- [ ] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
-  - In progress — local admin history groups revision sources, reviewers and approval events. The demo integration check confirms the admin boundary and draft/retired exclusion from public references. The full replacement and retirement walkthrough remains open.
 - [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
+  - In progress — local workflow includes F07 and a combined release-gate job. All 16 simulated checkout/database result pairs were checked. GitHub still needs the required check enabled on main and a failed test merge verified.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
 
 ## Payment on hold
@@ -92,3 +96,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v1 · shipping | F03 accepted for demo, partner pricing deferred | 17/23 (73.9%) | 17/26 (65.4%) | P01–P03 |
 | v1 · demo tax and claims | F04 and F05 passed for demo use | 19/23 (82.6%) | 19/26 (73.1%) | P01–P03 |
 | v2 · 2026-12-26 | Owner added A06 and A07 to the baseline. Both passed locally. Additional scenarios tracked separately. | 21/25 (84.0%) | 21/28 (75.0%) | P01–P03 |
+| v2 · 2026-12-26 | F07 replacement, retirement and audit walkthrough passed. E02 started. | 22/25 (88.0%) | 22/28 (78.6%) | P01–P03 |

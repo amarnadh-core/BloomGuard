@@ -2,6 +2,7 @@ name: BloomGuard regression
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -86,8 +87,27 @@ jobs:
         if: failure()
         run: docker logs --tail 30 demo-mongo
       - run: npm run seed:demo --workspace server
+      - name: Verify draft, replacement, retirement and admin approval history
+        run: npm run test:advisory
+        env:
+          ADVISORY_TEST_URI: mongodb://127.0.0.1:27017/bloomguard_verify?directConnection=true&replicaSet=rs0
       - run: npm run test:integration
       - run: npx playwright install --with-deps chromium
       - run: npm run test:demo
       - if: always()
         run: docker rm -f demo-mongo
+
+  release-gate:
+    name: release-gate
+    needs: [checkout, database]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both regression jobs to pass
+        env:
+          CHECKOUT_RESULT: ${{ needs.checkout.result }}
+          DATABASE_RESULT: ${{ needs.database.result }}
+        run: |
+          echo "checkout=$CHECKOUT_RESULT database=$DATABASE_RESULT"
+          test "$CHECKOUT_RESULT" = success && test "$DATABASE_RESULT" = success
