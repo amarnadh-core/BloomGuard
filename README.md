@@ -122,9 +122,9 @@ After signing in, use **My orders / Addresses** to create, edit or remove delive
 
 Orders snapshot the delivery address, selected offer ID, canonical product ID, pack conversion and current offer price (integer paise), group items by supplier ID, and start in `PENDING_PAYMENT`. Creating the order and clearing the cart happen in one MongoDB transaction. An owner-scoped idempotency key protects checkout retries. Address and order access is restricted to the authenticated owner. The history shows the latest 100 orders and each supplier's items and subtotal. Existing historical snapshots are not rewritten by offer migration or price edits.
 
-Checkout rejects unavailable products/offers and insufficient unexpired offer stock, including the offer's `minShelfLifeDays` buffer. Stock is not reserved, deducted or assigned to an order batch until payment handling is implemented. Each supplier ships separately. The provisional demo rate is ₹50 per supplier shipment for all accepted addresses, with no free-delivery threshold. Tax is excluded.
+Checkout rejects unavailable products/offers and insufficient unexpired offer stock, including the offer's `minShelfLifeDays` buffer. Stock is not reserved, deducted or assigned to an order batch until payment handling is implemented. Each supplier ships separately. The provisional demo rate is ₹50 per supplier shipment for all accepted addresses, with no free-delivery threshold. Demo tax is 5% on each product line and each shipment fee, rounded half up to the nearest paise before summing. This illustrative rate is for demo use only.
 
-The web app and server share `deliveryPerShipmentPaise` in `shared/order-review.mjs`. Rebuild both when changing the rate. Checkout sends the reviewed offer lines (including supplier IDs) and `deliveryPaise`. The server recalculates the charges and rejects stale quotes with HTTP 409 before clearing the cart. New orders and their supplier splits store `subtotalPaise` (products), `deliveryPaise` and `totalPaise` (before tax). History preserves snapshots, including older records without a delivery charge.
+The web app and server share `deliveryPerShipmentPaise` and `demoTaxPercent` in `shared/order-review.mjs`. Rebuild both when changing the rate. Checkout sends the reviewed offer lines (including supplier IDs) plus `deliveryPaise` and `taxPaise`. The server recalculates the charges and rejects stale quotes with HTTP 409 before clearing the cart. New orders and their supplier splits store `subtotalPaise` (products), `deliveryPaise`, `taxPercent`, `deliveryTaxPaise`, `taxPaise` and `totalPaise` (including demo tax). History preserves snapshots, including older records without a delivery charge.
 
 Run `node src/verify-orders.js` from `server/` for the Atlas integration checks. It creates temporary users, products, addresses, carts and orders, then removes only those verification records.
 
@@ -166,7 +166,7 @@ Run `node src/verify-advisory.js` from `server/` for approval, revision, convers
 
 Admins can create articles and FAQs at `/admin/content`, save drafts, edit with version checks, and publish/unpublish. Changes and their audit entries share a transaction. Body and source fields render as plain text; HTML is never executed. `/learn` and `GET /api/v1/content` show only published records (latest 100). The admin list shows the latest 200 records. No agronomic content is pre-published.
 
-`/admin/orders` shows the latest 100 orders with delivery details, supplier splits, quantities, status, product subtotals, delivery charges and totals before tax. This endpoint is admin-only.
+`/admin/orders` shows the latest 100 orders with delivery details, supplier splits, quantities, status, product subtotals, delivery charges, recorded demo tax and totals. This endpoint is admin-only.
 
 Run `node src/verify-content.js` from `server/` to verify content and order permissions, draft exclusion, publishing/unpublishing, stale-edit handling and audit records with temporary test data.
 
@@ -180,7 +180,7 @@ At `/admin/orders`, shipment transitions are `CONFIRMED → PACKED → SHIPPED �
 
 Delivered shipments support one quality report per order item with description and an optional evidence reference and one optional file accessible to the reporter and admins. Reports snapshot the actual order batch and category. `ARRIVED_DEAD` is limited to Predator Mites and Trichogramma Cards; `DEFECTIVE_LURE_OR_TRAP` is limited to Pheromone Traps. All categories support transit damage and expired-on-arrival reports. Ownership and delivery status are checked server-side.
 
-Admins review reports at the bottom of `/admin/orders`, progress to `UNDER_REVIEW` or `RESOLVED`, and record notes and an outcome: replacement recommended, refund recommended, or rejected. These are review decisions only; no money is transferred and no replacement order is generated. Claim windows/refund policies remain unconfigured. Customer history displays the report and review outcome.
+Admins review reports at the bottom of `/admin/orders`, progress to `UNDER_REVIEW` or `RESOLVED`, and record notes and an outcome: replacement recommended, refund recommended, or rejected. These are review decisions only; no money is transferred and no replacement order is generated. The demo accepts a new report for 48 hours from each shipment’s recorded delivery time. Existing reports remain reviewable afterwards. Customers see a next step for each outcome. Production reporting limits and compensation policy require approval. Customer history displays the report and review outcome.
 
 Run `node src/verify-operations.js` from `server/` to verify cancellation, permissions, fulfilment gates, tracking, split status aggregation and complaint workflows. Tests create explicitly temporary confirmed/allocated order fixtures; no existing orders are confirmed or changed.
 

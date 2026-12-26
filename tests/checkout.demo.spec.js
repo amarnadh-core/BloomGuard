@@ -61,7 +61,7 @@ test('demo checkout requires a new review after a supplier price changes', async
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('₹900.00');
     await expect(dialog).toContainText('Delivery (1 shipment)');
-    await expect(dialog).toContainText('₹950.00');
+    await expect(dialog).toContainText('₹997.50');
     const address = await Address.findOne({ owner });
     await Offer.updateOne({ _id: offerId }, { $set: { price: 500 } });
     await create.click();
@@ -70,7 +70,7 @@ test('demo checkout requires a new review after a supplier price changes', async
     expect(await Order.countDocuments({ owner })).toBe(0);
     expect((await Cart.findOne({ owner })).items[0].quantity).toBe(2);
     await button('Refresh basket').click();
-    await expect(dialog.getByRole('status')).toContainText('Products subtotal changed from ₹900.00 to ₹1,000.00');
+    await expect(dialog.getByRole('status')).toContainText('Order total changed from ₹997.50 to ₹1,102.50');
     await expect(dialog.getByRole('radio')).toBeChecked();
     expect(await Order.countDocuments({ owner })).toBe(0);
     await create.click();
@@ -79,8 +79,9 @@ test('demo checkout requires a new review after a supplier price changes', async
     expect(orders).toHaveLength(1);
     expect(orders[0].subtotalPaise).toBe(100000);
     expect(orders[0].deliveryPaise).toBe(5000);
-    expect(orders[0].totalPaise).toBe(105000);
-    await expect(dialog.getByRole('article')).toContainText('₹1,050.00');
+    expect(orders[0].taxPaise).toBe(5250);
+    expect(orders[0].totalPaise).toBe(110250);
+    await expect(dialog.getByRole('article')).toContainText('₹1,102.50');
     expect(orders[0].status).toBe('PENDING_PAYMENT');
     expect(orders[0].address.line1).toBe(address.line1);
     expect(orders[0].splits[0].items[0].unitPricePaise).toBe(50000);

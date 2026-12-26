@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**F03 — Shipping.** The owner chose one fee per supplier shipment. Confirm the demo rate of ₹50, coverage across all accepted addresses and whether any free-delivery exception applies.
+**Demo essentials first.** Run a signed-in walkthrough of the deployed storefront and admin panel after the next release. Fix blockers before adding more scenarios. Keep production sign-offs under F06, F07, E02 and E03 for the launch phase. Payment stays on hold.
 
 ## Implemented workflows
 
@@ -42,13 +42,19 @@ The evidence column identifies where to check the implementation. Existing verif
 
 - [x] F01 Demo batch allocation — assign eligible stock to a fictional order, enforce expiry and available quantity, prevent duplicate allocation on retry and verify that real unpaid orders remain blocked. Evidence — `tests/delivery.demo.spec.js` and `tests/demo-allocation.mjs` on desktop and mobile.
 - [x] F02 Demo delivery walkthrough — exercise two supplier shipments independently through tracking and delivery, submit a quality report, verify the review from both accounts and clean up fixtures in an automated browser check. Evidence — `tests/delivery.demo.spec.js` and `tests/demo-allocation.mjs` on desktop and mobile.
-## Open work
 
-- [ ] F03 Shipping — agree delivery rules and verify charges for single and split orders at checkout and in saved orders.
-  - Implemented the supplier rule using a provisional flat ₹50 per shipment. One supplier with two packs at ₹450 gives ₹950 before tax. Adding a second supplier with ₹790 in products gives ₹1,790 before tax. Awaiting approval of amount, coverage and exceptions.
+
+- [x] F03 Shipping — demo approved. Charge once per supplier shipment at ₹50. Delivery-partner pricing is deferred.
+
   - Evidence — `tests/order-review.test.mjs`, `tests/checkout.spec.js`, `tests/checkout.demo.spec.js` and `server/src/demo.integration.mjs`. The browser checks include history, price changes and legacy orders.
-- [ ] F04 Tax — approve applicable rules and rounding, then verify item, supplier and order totals including shipping against agreed examples.
-- [ ] F05 Claims — approve reporting windows and outcomes, enforce deadlines and show customers the next step for replacement or refund recommendations.
+
+
+- [x] F04 Tax — illustrative 5% per product line and shipment fee, rounded half up in paise. Saved totals and refreshed checkout verified in `tests/order-review.test.mjs`, `tests/checkout.demo.spec.js` and `server/src/demo.integration.mjs`.
+- [x] F05 Claims — demo reports close 48 hours after each shipment arrives. Customers see the decision and next step. Evidence — `tests/quality.test.mjs`, `tests/delivery.demo.spec.js` and `server/src/demo.integration.mjs`.
+
+Production follow-up for F03–F05 includes delivery-partner rates, approved tax treatment, and final claim rules and outcomes.
+
+## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
 - [ ] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
 - [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
@@ -75,3 +81,5 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | --- | --- | --- | --- | --- |
 | v1 · fab01f7 | Initial inventory through browser-tested quality reports | 14/23 (60.9%) | 14/26 (53.8%) | P01–P03 |
 | v1 · delivery walkthrough | F01 and F02 passed with isolated fixtures, concurrent retries and two browser sizes | 16/23 (69.6%) | 16/26 (61.5%) | P01–P03 |
+| v1 · shipping | F03 accepted for demo, partner pricing deferred | 17/23 (73.9%) | 17/26 (65.4%) | P01–P03 |
+| v1 · demo tax and claims | F04 and F05 passed for demo use | 19/23 (82.6%) | 19/26 (73.1%) | P01–P03 |

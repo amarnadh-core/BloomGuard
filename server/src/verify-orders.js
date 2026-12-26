@@ -36,13 +36,13 @@ try {
     await mongoose.model('Offer').create({ _id: product._id, product: product._id, supplier: supplier._id, price: product.price, packLabel: 'Test pack', unitsPerPack: 10, active: true, batches: product.batches });
     assert.equal((await call(`/cart/items/${product._id}`, tokens[0], 'PUT', { quantity: 2 })).status, 200);
   }
-  const { lines, deliveryPaise } = reviewBasket((await call('/cart', tokens[0])).data);
+  const { lines, deliveryPaise, taxPaise } = reviewBasket((await call('/cart', tokens[0])).data);
   const key = crypto.randomUUID();
-  const order = await call('/orders', tokens[0], 'POST', { addressId: address.data._id, review: lines, deliveryPaise, subtotalPaise: 1 }, key);
+  const order = await call('/orders', tokens[0], 'POST', { addressId: address.data._id, review: lines, deliveryPaise, taxPaise, subtotalPaise: 1 }, key);
   assert.equal(order.status, 201); assert.equal(order.data.splits.length, 2);
   assert.equal(order.data.subtotalPaise, 6750);
   assert.equal(order.data.deliveryPaise, 10000);
-  assert.equal(order.data.totalPaise, 16750);
+  assert.equal(order.data.totalPaise, 17588);
   assert.equal(order.data.status, 'PENDING_PAYMENT');
   assert.equal((await call('/cart', tokens[0])).data.length, 0);
   assert.equal((await call('/orders', tokens[0], 'POST', { addressId: address.data._id }, key)).data._id, order.data._id);

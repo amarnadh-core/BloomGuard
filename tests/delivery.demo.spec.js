@@ -122,6 +122,7 @@ test('fictional delivery across two suppliers and review of a customer report', 
       await advance(i, 'DELIVERED');
       if (!i) {
         await history();
+        await expect(page.getByText(/Report by/)).toBeVisible();
         await expect(page.getByText('1 of 2 shipments delivered')).toBeVisible();
         await expect(page.getByRole('combobox', { name: 'Delivered item' }).locator('option')).toHaveCount(1);
       }
@@ -153,6 +154,7 @@ test('fictional delivery across two suppliers and review of a customer report', 
     await expect(report).toContainText('RESOLVED');
     await history();
     await expect(page.getByText(/Review: Test review complete/)).toBeVisible();
+    await expect(page.getByText(/No replacement order has been created/)).toBeVisible();
   } finally {
     api.close();
     try {

@@ -150,12 +150,13 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
   assert.equal(cart.length, 2);
   assert.equal((await Cart.findOne({ owner })).items.length, 2);
   assert.equal((await request('/cart', 200, second.token)).length, 0);
-  const { lines, subtotalPaise, deliveryPaise } = reviewBasket(cart);
-  const body = { addressId: saved._id, review: lines, deliveryPaise, totalPaise: 1, subtotalPaise: 1 };
+  const { lines, subtotalPaise, deliveryPaise, taxPaise } = reviewBasket(cart);
+  const body = { addressId: saved._id, review: lines, deliveryPaise, taxPaise, totalPaise: 1, subtotalPaise: 1 };
   const key = randomUUID();
   await t.test('stale prices and foreign addresses leave the basket and orders intact', async () => {
     await request('/orders', 404, second.token, 'POST', body, randomUUID());
     await request('/orders', 409, token, 'POST', { ...body, review: lines.map(line => ({ ...line, unitPricePaise: 1 })) }, key);
+    await request('/orders', 409, token, 'POST', { ...body, taxPaise: 0 }, randomUUID());
     for (const fee of [0, 5000, '10000', undefined]) {
       await request('/orders', 409, token, 'POST', { ...body, deliveryPaise: fee }, randomUUID());
     }
@@ -175,10 +176,11 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     assert.ok(stored.splits.every(split => split.status === 'PENDING_PAYMENT'));
     assert.equal(stored.subtotalPaise, subtotalPaise);
     assert.equal(stored.deliveryPaise, 10000);
-    assert.equal(stored.totalPaise, subtotalPaise + 10000);
+    assert.equal(stored.taxPaise, taxPaise);
+    assert.equal(stored.totalPaise, subtotalPaise + 10000 + taxPaise);
     for (const split of stored.splits) {
       assert.equal(split.deliveryPaise, 5000);
-      assert.equal(split.totalPaise, split.subtotalPaise + 5000);
+      assert.equal(split.totalPaise, split.subtotalPaise + 5000 + split.taxPaise);
     }
     const history = await request('/orders', 200, token);
     assert.equal(history[0].totalPaise, stored.totalPaise);
@@ -231,11 +233,15 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     const itemId = new mongoose.Types.ObjectId();
     const order = await Order.collection.insertOne({
       owner: new mongoose.Types.ObjectId(created.user.id), checkoutKey: randomUUID(),
-      splits: [{ _id: new mongoose.Types.ObjectId(), status: 'DELIVERED',
+      splits: [{ _id: new mongoose.Types.ObjectId(), status: 'DELIVERED', deliveredAt: new Date(),
         items: [{ _id: itemId, category: 'PREDATOR_MITE', name: 'Fixture', quantity: 2, batchId: 'TEST' }] }]
     });
     const endpoint = '/orders/' + order.insertedId + '/incidents';
     const body = { itemId, type: 'DAMAGED_IN_TRANSIT', description: 'Fictional damaged container', upload };
+    const fixture = { _id: order.insertedId, owner: created.user.id };
+    await Order.updateOne(fixture, { $set: { 'splits.0.deliveredAt': new Date(Date.now() - 49 * 3600000) } });
+    await request(endpoint, 409, token, 'POST', body);
+    await Order.updateOne(fixture, { $set: { 'splits.0.deliveredAt': new Date() } });
     await request(endpoint, 400, token, 'POST', { ...body, upload: { ...upload, base64: 'AAAA' } });
     await request(endpoint, 400, token, 'POST', { ...body, condition: 'Cards torn' });
     await request(endpoint, 400, token, 'POST', { ...body, affectedPacks: 3 });

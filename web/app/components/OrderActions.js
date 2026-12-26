@@ -1,15 +1,26 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { arrivalConditions } from '../../../shared/quality.mjs';
+import { canReport, claimDeadline, claimHours, nextStep } from '../../../shared/claim-window.mjs';
 import QualityDetails from './QualityDetails';
 import { FilePicker, DownloadFile, encodeFile } from './Attachment';
 
 export default function OrderActions({ order, request, refresh }) {
   const [reports, setReports] = useState([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const delivered = order.splits.filter(split => split.status === 'DELIVERED').flatMap(split => split.items);
+  const arrived = order.splits.filter(split => split.status === 'DELIVERED');
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    if (!arrived.length) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [order._id, arrived.length]);
+  const delivered = arrived.flatMap(split => split.items);
   const [selected, setSelected] = useState('');
-  const eligible = delivered.filter(line => line.batchId && !reports.some(report => report.itemId === line._id));
+  const unreported = arrived.filter(split => split.items.some(line => line.batchId && !reports.some(report => report.itemId === line._id)));
+  const eligible = unreported.filter(split => canReport(split.deliveredAt, now))
+    .flatMap(split => split.items).filter(line => line.batchId && !reports.some(report => report.itemId === line._id));
   const item = eligible.find(item => item._id === selected) || eligible[0];
   async function load() { setReports(await request(`/orders/${order._id}/incidents`)); }
   useEffect(() => { load().catch(err => setError(err.message)); }, [order._id]);
@@ -22,6 +33,14 @@ export default function OrderActions({ order, request, refresh }) {
     {cancelOpen && order.status === 'PENDING_PAYMENT' && <form onSubmit={event => { event.preventDefault(); const reason = new FormData(event.currentTarget).get('reason'); run(async () => { await request(`/orders/${order._id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }); setCancelOpen(false); await refresh(); }); }}>
       <label>Cancellation reason <input name="reason" required maxLength={500} /></label><button disabled={busy}>Confirm cancellation</button><button type="button" disabled={busy} onClick={() => setCancelOpen(false)}>Keep order</button>
     </form>}
+    {now && unreported.map(split => {
+      const deadline = claimDeadline(split.deliveredAt);
+      return <p key={split._id}><strong>{split.supplier}</strong> · {deadline == null
+        ? 'Delivery time unavailable. Contact support to report an issue.'
+        : canReport(split.deliveredAt, now)
+          ? <>Report by <time dateTime={new Date(deadline).toISOString()}>{new Date(deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</time> ({claimHours} hours after delivery, demo policy).</>
+          : 'Reporting window closed. Contact support with the order and batch number.'}</p>;
+    })}
     {item && <form key={item._id} onSubmit={event => {
       event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
       run(async () => {
@@ -51,6 +70,6 @@ export default function OrderActions({ order, request, refresh }) {
     </form>}
     {delivered.some(line => !line.batchId) && <p>Contact support about delivered items without a batch number.</p>}
     {reports.length > 0 && <button disabled={busy} onClick={() => run(load)}>Refresh quality reports</button>}
-    {reports.map(report => <article key={report._id}><h4>{report.productName} · {report.type.replaceAll('_', ' ')}</h4><p>Batch {report.batchId} · {report.status.replaceAll('_', ' ')}</p><p>{report.description}</p><QualityDetails report={report} /><DownloadFile file={report.attachment} />{report.resolution && <p>Review: {report.resolution} · {report.outcome.replaceAll('_', ' ')}</p>}</article>)}
+    {reports.map(report => <article key={report._id}><h4>{report.productName} · {report.type.replaceAll('_', ' ')}</h4><p>Batch {report.batchId} · {report.status.replaceAll('_', ' ')}</p><p>{report.description}</p><QualityDetails report={report} /><DownloadFile file={report.attachment} />{report.resolution && <p>Review: {report.resolution} · {report.outcome.replaceAll('_', ' ')}</p>}<p>{nextStep(report)}</p></article>)}
   </section>;
 }

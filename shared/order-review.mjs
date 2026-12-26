@@ -1,17 +1,32 @@
 // Demo pricing in INR paise. One shipment per supplier, regardless of pack count.
 export const deliveryPerShipmentPaise = 5000;
 
-export function shipmentTotals(subtotalPaise, shipmentCount = 1) {
-  const deliveryPaise = deliveryPerShipmentPaise * shipmentCount;
-  const totalPaise = subtotalPaise + deliveryPaise;
-  if (!Number.isSafeInteger(totalPaise) || totalPaise < 0) throw new RangeError('Invalid shipment total.');
-  return { subtotalPaise, deliveryPaise, totalPaise };
+// Illustrative only. Round each extended product line and each delivery fee to the nearest paise.
+export const demoTaxPercent = 5;
+export function demoTax(paise) {
+  return Math.round(paise * demoTaxPercent / 100);
+}
+
+export function shipmentTotals(items) {
+  const subtotalPaise = items.reduce((sum, item) => sum + item.totalPaise, 0);
+  const deliveryPaise = deliveryPerShipmentPaise;
+  const deliveryTaxPaise = demoTax(deliveryPaise);
+  const taxPaise = items.reduce((sum, item) => sum + item.taxPaise, deliveryTaxPaise);
+  return { subtotalPaise, deliveryPaise, deliveryTaxPaise, taxPaise, taxPercent: demoTaxPercent,
+    totalPaise: subtotalPaise + deliveryPaise + taxPaise };
+}
+
+export function orderTotals(groups) {
+  const totals = { subtotalPaise: 0, deliveryPaise: 0, deliveryTaxPaise: 0, taxPaise: 0, totalPaise: 0 };
+  for (const group of groups) {
+    for (const key of Object.keys(totals)) totals[key] += group[key];
+  }
+  return { ...totals, taxPercent: demoTaxPercent };
 }
 
 export function reviewBasket(items) {
   const suppliers = new Map();
   const lines = [];
-  let subtotalPaise = 0;
   for (const item of items) {
     const unitPricePaise = Math.round(item.price * 100);
     const totalPaise = unitPricePaise * item.quantity;
@@ -20,13 +35,11 @@ export function reviewBasket(items) {
       suppliers.set(key, { supplier: item.supplier, items: [], subtotalPaise: 0 });
     }
     const group = suppliers.get(key);
-    group.items.push({ ...item, totalPaise });
-    group.subtotalPaise += totalPaise;
-    subtotalPaise += totalPaise;
+    group.items.push({ ...item, totalPaise, taxPaise: demoTax(totalPaise) });
     lines.push({ offerId: item._id, supplierId: item.supplierId, quantity: item.quantity, unitPricePaise, packLabel: item.packLabel });
   }
-  const groups = [...suppliers.values()].map(group => ({ ...group, ...shipmentTotals(group.subtotalPaise) }));
-  return { groups, lines, ...shipmentTotals(subtotalPaise, groups.length) };
+  const groups = [...suppliers.values()].map(group => ({ ...group, ...shipmentTotals(group.items) }));
+  return { groups, lines, ...orderTotals(groups) };
 }
 
 export function matchesReview(lines, splits) {

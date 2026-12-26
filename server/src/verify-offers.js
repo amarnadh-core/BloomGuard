@@ -54,9 +54,9 @@ try {
   assert.equal((await call('/cart', stranger)).data.length, 0);
   assert.equal((await call('/cart', customer)).data.length, 2);
   const address = await call('/addresses', customer, 'POST', { name: 'Test', phone: '9000000000', line1: 'Test', city: 'Test', state: 'Test', postalCode: '560001' });
-  const { lines, deliveryPaise } = reviewBasket((await call('/cart', customer)).data);
+  const { lines, deliveryPaise, taxPaise } = reviewBasket((await call('/cart', customer)).data);
   const key = crypto.randomUUID();
-  r = await call('/orders', customer, 'POST', { addressId: address.data._id, review: lines, deliveryPaise, price: 0, subtotalPaise: 1 }, key);
+  r = await call('/orders', customer, 'POST', { addressId: address.data._id, review: lines, deliveryPaise, taxPaise, price: 0, subtotalPaise: 1 }, key);
   assert.equal(r.http, 201); const order = r.data;
   assert.equal(order.status, 'PENDING_PAYMENT'); assert.equal(order.splits.length, 2); assert.equal(order.subtotalPaise, 39900);
   assert.ok(order.splits.every(s => s.supplierId && s.items.every(item => item.offerId && item.productId === product._id && item.unitsPerPack)));

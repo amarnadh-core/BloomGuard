@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { canReport, claimHours } from '../../shared/claim-window.mjs';
 import { qualityDetails } from '../../shared/quality.mjs';
 import { attachmentInfo, parseFiles, prepareFile, storeFile } from './attachments.js';
 
@@ -69,6 +70,8 @@ export function installCustomerOperations(app) {
       const item = split?.items.id(req.body.itemId);
       if (!item) throw fail(404, 'Order item not found.');
       if (split.status !== 'DELIVERED') throw fail(409, 'Quality reports are available after this shipment is delivered.');
+      if (!split.deliveredAt) throw fail(409, 'Delivery time is missing. Contact support about this shipment.');
+      if (!canReport(split.deliveredAt)) throw fail(409, `Reports must be filed within ${claimHours} hours of delivery. Contact support for help.`);
       if (!item.batchId) throw fail(409, 'This item has no allocated batch. Contact support for traceability review.');
       if (!incidentTypes(item.category).includes(req.body.type)) throw fail(400, 'Report type does not apply to this product category.');
       let details;
