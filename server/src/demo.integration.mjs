@@ -42,10 +42,11 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       await mongoose.models.ProductPhoto.deleteMany({ _id: { $in: photoIds } });
       await Offer.deleteMany({ product: { $in: products.map(p => p._id) } });
       await mongoose.models.Product.deleteMany({ _id: { $in: products.map(p => p._id) } });
+      await mongoose.models.DocumentRequirement.deleteMany({ _id: { $in: categories }, updatedBy: owner });
       await mongoose.models.ProductCategory.deleteMany({ createdBy: owner });
       await mongoose.models.Attachment.deleteMany({ actor: owner });
       await mongoose.models.AuditLog.deleteMany({ actor: owner });
-      await mongoose.models.Supplier.deleteMany({ reviewedBy: owner, name: credentials[2].email });
+      await mongoose.models.Supplier.deleteMany({ reviewedBy: owner, name: { $in: [credentials[2].email, 'Files ' + credentials[2].email] } });
       for (const model of [Order, Cart, Address, mongoose.models.Incident]) {
         await model.deleteMany({ owner });
         assert.equal(await model.countDocuments({ owner }), 0);
@@ -268,6 +269,30 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       ...review, version: retained.__v, authorisations: [{ ...doc, _id: original._id }]
     });
     await download(original.attachment.id, admin.token, 404);
+
+    await reviewTest.test('category requirements gate supplier verification and renewal', async () => {
+      const { code } = await request('/admin/categories', 201, admin.token, 'POST', { name: 'Files ' + randomUUID().slice(0, 8) });
+      const rules = '/admin/document-requirements/' + code;
+      const policy = { version: -1, titles: ['Permit', 'Inspection'] };
+      await request(rules, 403, token, 'PUT', policy);
+      await request(rules, 400, admin.token, 'PUT', { version: -1, titles: ['Permit', ' permit '] });
+      const savedRule = await request(rules, 200, admin.token, 'PUT', policy);
+      await request(rules, 409, admin.token, 'PUT', policy);
+      const company = await request('/admin/suppliers', 201, admin.token, 'POST', { name: 'Files ' + credentials[2].email });
+      const endpoint = '/admin/suppliers/' + company._id;
+      const permit = { ...doc, category: code, title: 'Permit', status: 'APPROVED' };
+      const inspection = { ...permit, title: 'Inspection', reference: 'Second' };
+      const submit = (expected, version, authorisations) => request(endpoint, expected, admin.token, 'PUT',
+        { version, status: 'VERIFIED', reviewNote: 'Review', authorisations });
+      await submit(400, 0, [permit]);
+      await submit(400, 0, [permit, { ...inspection, expiresAt: '2020-01-01' }]);
+      const approved = await submit(200, 0, [permit, inspection]);
+      await request(rules, 200, admin.token, 'PUT', { version: savedRule.__v, titles: [...policy.titles, 'Renewal'] });
+      const renewal = { ...permit, reference: 'Renewed' };
+      await submit(400, approved.__v, [renewal, approved.authorisations[1]]);
+      await submit(400, approved.__v, [renewal, approved.authorisations[1], { ...permit, title: 'Renewal', expiresAt: '2020-01-01' }]);
+      await submit(200, approved.__v, [renewal, approved.authorisations[1], { ...permit, title: 'Renewal' }]);
+    });
 
     await reviewTest.test('custom category, supplier eligibility and public product photo lifecycle', async () => {
       const name = 'Sticky traps ' + randomUUID().slice(0, 8);

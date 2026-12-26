@@ -43,6 +43,10 @@ If the database binaries are outside PATH, add their local bin directories to th
 
 ## Before closing production recovery
 
+The temporary demo uses Atlas Free with backups inactive. The owner waived this hosted rehearsal for the demo. Apply the following checks to the final database before launch.
+
+First record the tier and latest successful snapshot for the production cluster. Check the actual retention and restore destination options in Atlas. For [Free](https://www.mongodb.com/docs/atlas/backup/cloud-backup/free-cluster-backup/), document the separate backup process and latest verified copy. For [Flex](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) or [dedicated clusters](https://www.mongodb.com/docs/atlas/backup/cloud-backup/overview/), record the managed backup evidence. If no backup exists, record the gap before scheduling a restore.
+
 - **Owner and objectives:** name a recovery lead and reviewer. Agree the maximum acceptable data loss (RPO) and outage duration (RTO). Record the actual backup schedule, retention, encryption, restore privileges and most recent successful backup for the intended production tier.
 - **Restore rehearsal:** with explicit authorisation, restore an approved backup into a separate restricted recovery environment. Isolate network access, use recovery-only credentials and keep outbound messages, dispatch and payments disabled. Do not route live traffic there. Record the snapshot time, restore start, service-ready time and last recovered write against agreed targets.
 - **Verification:** compare authorised counts, indexes, references, image and private-file integrity. Use test identities to verify role boundaries and an unpaid retry. Review the separate recovery arrangements for secrets, user access, application versions and configuration. Store the provider operation ID and sanitised results outside the database.

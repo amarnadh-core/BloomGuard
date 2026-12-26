@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { coverage, renewalDays } from '../../../../shared/supplier-review.mjs';
+import { coverage, missingTitles, renewalDays } from '../../../../shared/supplier-review.mjs';
 
 const filters = ['All suppliers', 'Pending review', 'Expiring soon', 'Expired', 'Missing files', 'Suspended'];
 
@@ -8,7 +8,7 @@ const expiry = value => {
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
 };
 
-export default function ReviewQueue({ categoryNames, suppliers, busy, onReview }) {
+export default function ReviewQueue({ rules, categoryNames, suppliers, busy, onReview }) {
   const [filter, setFilter] = useState(filters[0]);
   const [query, setQuery] = useState('');
   const categories = Object.keys(categoryNames);
@@ -60,6 +60,13 @@ export default function ReviewQueue({ categoryNames, suppliers, busy, onReview }
       </header>
       {supplier.contactEmail && <p>{supplier.contactEmail}</p>}
       <p>Cleared categories · {names(summary.cleared) || 'None'}</p>
+      {rules.filter(rule => rule.titles.length && authorisations.some(doc => doc.category === rule._id && doc.status !== 'REJECTED'))
+        .map(rule => {
+          const missing = missingTitles(authorisations, rule._id, rule.titles, now);
+          return missing.length > 0 && <p key={rule._id} className="supplier-warning">
+            {categoryNames[rule._id]} · Needed at next approval or renewal · {missing.join(', ')}
+          </p>;
+        })}
       {summary.expiring.length > 0 && <p className="supplier-warning">Renew soon · {names(summary.expiring)}</p>}
       {!authorisations.length && <p>Add an authorisation to start verification.</p>}
       <ul>{authorisations.map(doc => <li key={doc._id}>

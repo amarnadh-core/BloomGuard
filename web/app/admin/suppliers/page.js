@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FilePicker, DownloadFile, encodeFile } from '../../components/Attachment';
 import { categories as defaults, categoryNames as builtins, currentApproval, needsUpload } from '../../../../shared/supplier-review.mjs';
 import ReviewQueue from './ReviewQueue';
+import Requirements from './Requirements';
 function expiryForSave(doc, prior) {
   return prior?.expiresAt?.slice(0, 10) === doc.expiresAt ? prior.expiresAt : `${doc.expiresAt}T23:59:59.999Z`;
 }
@@ -12,6 +13,9 @@ export default function Suppliers() {
   const categories = Object.keys(categoryNames);
   const [suppliers, setSuppliers] = useState([]), [edit, setEdit] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(true);
   const [success, setSuccess] = useState('');
+  const [rules, setRules] = useState([]);
+  const [settings, setSettings] = useState(false);
+  const required = category => rules.find(rule => rule._id === category)?.titles || [];
   const reviewForm = useRef(null);
   useEffect(() => { if (edit) reviewForm.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [edit?._id]);
   async function request(path = '', options = {}, resource = 'suppliers') {
@@ -20,7 +24,8 @@ export default function Suppliers() {
   }
   async function run(fn) { setBusy(true); setError(''); setSuccess(''); try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); } }
   async function load() {
-    const [suppliers, registry] = await Promise.all([request(), request('', {}, 'categories')]);
+    const [suppliers, registry, policies] = await Promise.all([request(), request('', {}, 'categories'), request('', {}, 'document-requirements')]);
+    setRules(policies);
     setSuppliers(suppliers);
     setCategoryNames(registry);
   }
@@ -35,9 +40,18 @@ export default function Suppliers() {
     <p>Attach a private copy to each authorisation and record your decision. Only administrators can download supplier files. Mandatory licence types still require legal review.</p>
     {!edit && error && <p role="alert">{error}</p>}{busy && <p>Please wait…</p>}
     {success && <p role="status">{success}</p>}
+    <button disabled={busy || !!edit} onClick={() => { setSettings(!settings); setSuccess(''); setError(''); }}>
+      {settings ? 'Back to suppliers' : 'Document requirements'}
+    </button>
+    {settings ? <Requirements names={categoryNames} rules={rules} busy={busy}
+      onSave={(category, version, titles) => run(async () => {
+        const saved = await request('/' + category, { method: 'PUT', body: JSON.stringify({ version, titles }) }, 'document-requirements');
+        setRules(current => [...current.filter(rule => rule._id !== category), saved]);
+        setSuccess(`Requirements saved for ${categoryNames[category]}.`);
+      })} /> : <>
     <form onSubmit={create}><h2>Create supplier</h2><label>Name <input name="name" maxLength={200} required /></label> <label>Contact email {/* Temp Mail extensions may decorate email inputs before hydration. */}<input suppressHydrationWarning type="email" name="contactEmail" maxLength={254} /></label> <button disabled={busy}>Create pending supplier</button></form>
     <button disabled={busy} onClick={() => run(async () => { await load(); setEdit(null); })}>Reload</button>
-    <ReviewQueue categoryNames={categoryNames} suppliers={suppliers} busy={busy} onReview={setEdit} />
+    <ReviewQueue rules={rules} categoryNames={categoryNames} suppliers={suppliers} busy={busy} onReview={setEdit} />
     {edit && <form ref={reviewForm} onSubmit={event => { event.preventDefault(); run(async () => {
       const saved = suppliers.find(supplier => supplier._id === edit._id);
       const previous = new Map(saved?.authorisations.map(doc => [doc._id, doc]));
@@ -76,11 +90,19 @@ export default function Suppliers() {
           disabled={busy} onChange={file => documentChange(index, 'file', file)} />
         {['title', 'reference', 'reviewNote'].map(field => <label key={field}>{{ title: 'Document title', reference: 'Authorisation document reference / permit number', reviewNote: 'Document review note' }[field]} <input required maxLength={500} value={doc[field]} onChange={e => documentChange(index, field, e.target.value)} /></label>)}
         <label>Category <select value={doc.category} onChange={e => documentChange(index, 'category', e.target.value)}>{categories.map(c => <option key={c} value={c}>{categoryNames[c]}</option>)}</select></label>
+        {required(doc.category).length > 0 && <label>Required document type
+          <select value={required(doc.category).includes(doc.title) ? doc.title : ''}
+            onChange={event => documentChange(index, 'title', event.target.value)}>
+            <option value="">Choose a title or enter a custom title above</option>
+            {required(doc.category).map(title => <option key={title}>{title}</option>)}
+          </select>
+        </label>}
         <label>Expiry (end of UTC day) <input type="date" required value={doc.expiresAt} onChange={e => documentChange(index, 'expiresAt', e.target.value)} /></label>
         <label>Review status <select value={doc.status} onChange={e => documentChange(index, 'status', e.target.value)}>{['PENDING', 'APPROVED', 'REJECTED'].map(status => <option key={status}>{status}</option>)}</select></label>
       </fieldset>)}
       <button type="button" disabled={busy} onClick={() => setEdit({ ...edit, authorisations: [...edit.authorisations, blankDoc()] })}>Add authorisation</button>
       <button disabled={busy}>Save review</button><button type="button" disabled={busy} onClick={() => setEdit(null)}>Cancel</button>
     </form>}
+    </>}
   </main>;
 }
