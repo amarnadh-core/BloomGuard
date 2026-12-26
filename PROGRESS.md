@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**Next essential task — E02 release checks.** Require the release check on GitHub main and confirm a failing test cannot merge. F06 still needs category-specific sign-off. Keep [special cases](FOLLOW_UPS.md) separate and payments on hold.
+**Next essential task — E03 production readiness.** Start with a backup and recovery rehearsal in an isolated environment. F06 still requires category-specific sign-off. Keep payment on hold.
 
 ## Implemented workflows
 
@@ -37,6 +37,8 @@ The evidence column identifies where to check the implementation. Existing verif
 ### Engineering
 
 - [x] E01 Automated checks cover builds, production dependency advisories, unit checks, database writes and browser checkout. Evidence — `.github/workflows/regression.yml` and `35854fe`.
+- [x] E02 Release checks — GitHub requires the GitHub Actions `release-gate` on `main`, with no bypass actors. The check requires successful checkout and database jobs.
+  - [Main regression](https://github.com/amarnadh-core/BloomGuard/actions/runs/51965655529) passed. [Test PR #1](https://github.com/amarnadh-core/BloomGuard/pull/1) was ready and conflict-free. The [deliberate regression](https://github.com/amarnadh-core/BloomGuard/actions/runs/51965959028) failed checkout, passed database and failed the required gate. GitHub returned `mergeable_state: blocked`. Closed unmerged and removed the fixture branch. [Ruleset](https://github.com/amarnadh-core/BloomGuard/rules/30564768).
 
 ### Demo fulfilment
 
@@ -68,8 +70,6 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
   - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
-- [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
-  - In progress — local workflow includes F07 and a combined release-gate job. All 16 simulated checkout/database result pairs were checked. GitHub still needs the required check enabled on main and a failed test merge verified.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
 
 ## Payment on hold
@@ -97,3 +97,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v1 · demo tax and claims | F04 and F05 passed for demo use | 19/23 (82.6%) | 19/26 (73.1%) | P01–P03 |
 | v2 · 2026-12-26 | Owner added A06 and A07 to the baseline. Both passed locally. Additional scenarios tracked separately. | 21/25 (84.0%) | 21/28 (75.0%) | P01–P03 |
 | v2 · 2026-12-26 | F07 replacement, retirement and audit walkthrough passed. E02 started. | 22/25 (88.0%) | 22/28 (78.6%) | P01–P03 |
+| v2 · 2026-12-26 | E02 required check enforced on main. GitHub blocked PR #1. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |

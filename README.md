@@ -23,8 +23,8 @@ the storefront production build, desktop and mobile checkout tests, and the API 
 browser integration suites on pull requests, pushes to main and manual runs.
 The database job seeds a temporary MongoDB replica set on the runner. It needs no
 Atlas credentials. See **Actions → BloomGuard regression** for the results.
-Vercel deploys independently on push. After the workflow is on main, make the
-`release-gate` check required for pull requests to main. It passes only if both `checkout` and `database` succeed. Verify enforcement with a temporary failing pull request before closing E02.
+GitHub requires `release-gate` from GitHub Actions on `main` through the [main release ruleset](https://github.com/amarnadh-core/BloomGuard/rules/30564768).
+Use a feature branch and a pull request. Keep it up to date with `main`. The gate passes only when both `checkout` and `database` succeed. A failure, skipped job or cancellation blocks the gate. Vercel deployment results are separate from this check.
 
 ### Browser checkout tests
 
