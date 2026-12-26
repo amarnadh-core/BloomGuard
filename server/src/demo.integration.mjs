@@ -218,14 +218,22 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     const doc = { title: 'Demo', reference: 'Fixture', category: 'PREDATOR_MITE', expiresAt: '2035-01-01',
       status: 'PENDING', reviewNote: 'Fictional licence', upload };
     const review = { version: 0, status: 'PENDING', reviewNote: 'Fixture', authorisations: [doc] };
+    const approval = { ...doc, status: 'APPROVED', upload: undefined };
+    await request(path, 400, admin.token, 'PUT', { ...review, status: 'VERIFIED',
+      authorisations: [{ ...approval, attachment: { id: new mongoose.Types.ObjectId() } }] });
+    await request(path, 400, admin.token, 'PUT', { ...review, status: 'VERIFIED',
+      authorisations: [{ ...approval, expiresAt: '2020-01-01', upload }] });
     const saved = await request(path, 200, admin.token, 'PUT', review);
     const original = saved.authorisations[0];
     await download(original.attachment.id, token, 404);
     await download(original.attachment.id, admin.token, 200);
     const retained = await request(path, 200, admin.token, 'PUT', {
-      ...review, version: saved.__v, authorisations: [original]
+      ...review, version: saved.__v, status: 'VERIFIED', authorisations: [{ ...original, status: 'APPROVED' }]
     });
     assert.equal(retained.authorisations[0].attachment.id, original.attachment.id);
+    assert.equal(retained.status, 'VERIFIED');
+    await request(path, 400, admin.token, 'PUT', { ...review, version: retained.__v,
+      authorisations: [{ ...retained.authorisations[0], reference: 'New permit' }] });
     await request(path, 200, admin.token, 'PUT', {
       ...review, version: retained.__v, authorisations: [{ ...doc, _id: original._id }]
     });

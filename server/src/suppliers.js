@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import { attachmentInfo, parseFiles, prepareFile, storeFile, removeFile } from './attachments.js';
 
-export const categories = ['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'];
+
+import { categories, currentApproval, needsUpload } from '../../shared/supplier-review.mjs';
+export { categories };
 export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
   name: { type: String, required: true, maxlength: 200, immutable: true },
   nameKey: { type: String, required: true, unique: true, immutable: true },
@@ -13,7 +15,7 @@ export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
 }, { timestamps: true, optimisticConcurrency: true }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export function eligible(supplier, category, now = Date.now()) {
-  return supplier?.status === 'VERIFIED' && supplier.authorisations.some(doc => doc.category === category && doc.status === 'APPROVED' && new Date(doc.expiresAt).getTime() > now);
+  return supplier?.status === 'VERIFIED' && supplier.authorisations.some(doc => doc.category === category && currentApproval(doc, now));
 }
 export async function checkSupplier(product, session) {
   const query = product.supplierId ? { _id: product.supplierId } : { nameKey: product.supplier?.trim().toLowerCase() };
@@ -41,7 +43,7 @@ export function installSuppliers(app) {
     if (authorisations.some(doc => !doc || typeof doc !== 'object')) throw fail(400, 'Invalid authorisation.');
     const docs = authorisations.map(doc => {
       if (!['title', 'reference', 'reviewNote'].every(key => typeof doc[key] === 'string' && doc[key].trim() && doc[key].length <= 500) || !categories.includes(doc.category) || !['PENDING', 'APPROVED', 'REJECTED'].includes(doc.status) || typeof doc.expiresAt !== 'string' || !Number.isFinite(Date.parse(doc.expiresAt))) throw fail(400, 'Each authorisation needs a title, reference, category, expiry, status and review note.');
-      if (doc.status === 'APPROVED' && Date.parse(doc.expiresAt) <= Date.now()) throw fail(400, 'Expired authorisations cannot be approved.');
+
       return { title: doc.title.trim(), reference: doc.reference.trim(), category: doc.category, expiresAt: new Date(doc.expiresAt), status: doc.status, reviewNote: doc.reviewNote, reviewedBy: req.auth.sub, reviewedAt: new Date() };
     });
     if (status === 'VERIFIED' && !docs.some(doc => doc.status === 'APPROVED' && doc.expiresAt > new Date())) throw fail(400, 'Verification requires a current approved authorisation.');
@@ -66,6 +68,13 @@ export function installSuppliers(app) {
         const prior = input._id && supplier.authorisations.id(input._id);
         if (input._id && (!prior || retained.has(String(prior._id)))) throw fail(400, 'Invalid or duplicate authorisation.');
         if (prior) retained.add(String(prior._id));
+        if (!currentApproval(doc, Date.now()) && doc.status === 'APPROVED' &&
+            (prior?.status !== 'APPROVED' || uploads[index] || needsUpload(doc, prior))) {
+          throw fail(400, 'Expired authorisations cannot be approved.');
+        }
+        if (!uploads[index] && needsUpload(doc, prior)) {
+          throw fail(400, `Authorisation ${index + 1} requires a supporting file for approval. Attach a PDF, JPG or PNG.`);
+        }
         const attachment = uploads[index]
           ? await storeFile(uploads[index], 'authorisation', req.auth.sub, session)
           : prior?.attachment;

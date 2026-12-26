@@ -1,3 +1,14 @@
+.supplier-queue {margin-top:32px}
+.supplier-filters,.supplier-tabs,.supplier-queue header {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.supplier-filters label {flex:1 1 220px;display:grid;gap:6px;min-width:0}
+.supplier-tabs {margin:16px 0;gap:6px}
+.supplier-tabs button[aria-pressed="true"] {background:#174735;color:white}
+.supplier-queue article {border-top:1px solid #b8c5aa;padding:20px 0;margin-top:16px;overflow-wrap:anywhere}
+.supplier-queue header {justify-content:space-between}
+.supplier-queue h3 {margin:0}
+.supplier-queue li {padding:6px 0}
+.supplier-warning {color:#874014;font-weight:600}
+
 .delivery-progress {
   display: grid;
   gap: 6px;

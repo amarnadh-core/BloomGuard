@@ -56,6 +56,7 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
+  - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
 - [ ] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
 - [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.

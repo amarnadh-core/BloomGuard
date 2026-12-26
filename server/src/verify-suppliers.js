@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
+import { PDFDocument } from 'pdf-lib';
 process.env.PORT = '0';
 const { server } = await import('./index.js');
 const owners = [], products = [], suppliers = [];
@@ -25,7 +26,11 @@ try {
   const offerInput = { product: r.data._id, supplier: id, price: 10, packLabel: 'Test pack', unitsPerPack: 1, minOrderQuantity: 1, minShelfLifeDays: 0, active: true };
   assert.equal((await call('/admin/offers', tokens[0], 'POST', offerInput)).status, 409);
   assert.equal((await call(`/admin/suppliers/${id}`, tokens[0], 'PUT', { version: 0, status: 'VERIFIED', reviewNote: 'No docs', authorisations: [] })).status, 400);
-  const review = { version: 0, status: 'VERIFIED', reviewNote: 'Fixture reviewed', authorisations: [{ title: 'Test permit', reference: 'test-only', category: 'PHEROMONE_TRAP', status: 'APPROVED', expiresAt: new Date(Date.now() + 86400000).toISOString(), reviewNote: 'Fixture approved' }] };
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const upload = { name: 'demo.pdf', type: 'application/pdf',
+    base64: Buffer.from(await pdf.save({ useObjectStreams: false })).toString('base64') };
+  const review = { version: 0, status: 'VERIFIED', reviewNote: 'Fixture reviewed', authorisations: [{ title: 'Test permit', upload, reference: 'test-only', category: 'PHEROMONE_TRAP', status: 'APPROVED', expiresAt: new Date(Date.now() + 86400000).toISOString(), reviewNote: 'Fixture approved' }] };
   r = await call(`/admin/suppliers/${id}`, tokens[0], 'PUT', review); assert.equal(r.status, 200);
   assert.equal((await call(`/admin/suppliers/${id}`, tokens[0], 'PUT', review)).status, 409);
   r = await call('/admin/offers', tokens[0], 'POST', offerInput); assert.equal(r.status, 201);
@@ -42,6 +47,7 @@ try {
   console.log('PASS: admin isolation, pending supplier block, authorisation requirements, category matching, stale review rejection, publication, suspension, expiry and audit records.');
 } finally {
   if (mongoose.connection.readyState === 1) {
+    await mongoose.model('Attachment').deleteMany({ actor: { $in: owners } });
     await mongoose.model('AuditLog').deleteMany({ actor: { $in: owners } });
     await mongoose.model('Offer').deleteMany({ product: { $in: products } });
     await mongoose.model('Product').deleteMany({ _id: { $in: products } });

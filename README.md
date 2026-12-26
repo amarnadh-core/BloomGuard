@@ -150,6 +150,10 @@ Verify a supplier only after review. An active offer requires an active canonica
 
 Supplier creation and review save audit records in the same transaction; version checks prevent stale reviews. This is an operational review gate, not a determination of legally required licence types. Category-specific statutory document requirements remain subject to legal sign-off.
 
+The admin review queue filters the latest 200 suppliers by name, contact email, reference, category and review status. It flags missing files and expired records, and warns when category coverage ends within 30 days without a later approved renewal. A verified supplier can be cleared for one category while another remains pending.
+
+New approvals require a private PDF, JPEG or PNG. Attach a fresh copy when changing an approved document’s title, category, reference or expiry. A pending document may be saved without evidence. Existing reference-only approvals remain eligible until expiry unless rejected or suspended. The queue flags these records for follow-up. These are demo controls pending legal review.
+
 Run `node src/verify-suppliers.js` from `server/` for supplier permission, category, expiry, suspension, publication and audit tests with temporary records.
 
 ## Advisory rules and dosage
