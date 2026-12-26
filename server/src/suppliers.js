@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { installRequirements, reviewRequirements } from './document-requirements.js';
-import { categoryList } from './product-library.js';
+import { categoryList, lockCategories } from './product-library.js';
 import { attachmentInfo, parseFiles, prepareFile, storeFile, removeFile } from './attachments.js';
 
 
@@ -66,6 +66,9 @@ export function installSuppliers(app) {
       if (!supplier) throw fail(404, 'Supplier not found.');
       if (supplier.__v !== req.body.version) throw fail(409, 'Supplier changed. Reload before saving.');
       const before = supplier.toObject();
+      await lockCategories(docs.map(doc => doc.category), session);
+      const historical = supplier.authorisations.filter(doc => !Object.hasOwn(registered, doc.category));
+      if (historical.length + docs.length > 100) throw fail(400, 'Supplier document limit reached.');
       const retained = new Set();
       const reviewed = [];
       const changed = new Set();
@@ -73,6 +76,7 @@ export function installSuppliers(app) {
         const input = authorisations[index];
         const prior = input._id && supplier.authorisations.id(input._id);
         if (input._id && (!prior || retained.has(String(prior._id)))) throw fail(400, 'Invalid or duplicate authorisation.');
+        if (prior && !Object.hasOwn(registered, prior.category)) throw fail(400, 'Archived evidence is read-only.');
         if (prior) retained.add(String(prior._id));
         if (!currentApproval(doc, Date.now()) && doc.status === 'APPROVED' &&
             (prior?.status !== 'APPROVED' || uploads[index] || needsUpload(doc, prior))) {
@@ -90,6 +94,7 @@ export function installSuppliers(app) {
         reviewed.push({ ...doc, _id: prior?._id, attachment });
       }
       supplier.appliedRequirements = await reviewRequirements(supplier, status, reviewed, changed, registered, session);
+      reviewed.push(...historical.map(doc => doc.toObject()));
       const keep = new Set(reviewed.map(doc => String(doc.attachment?.id)));
       for (const prior of supplier.authorisations) {
         if (prior.attachment && !keep.has(String(prior.attachment.id))) await removeFile(prior.attachment.id, session);

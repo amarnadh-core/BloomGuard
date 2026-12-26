@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { categoryList } from './product-library.js';
+import { categoryList, lockCategories } from './product-library.js';
 import { titleKey, missingTitles, currentApproval } from '../../shared/supplier-review.mjs';
 
 const Policy = mongoose.model('DocumentRequirement', new mongoose.Schema({
@@ -26,6 +26,7 @@ export function installRequirements(app, route) {
     const conflict = fail(409, 'Requirements changed. Reload before saving.');
     try {
       const saved = await mongoose.connection.transaction(async session => {
+        await lockCategories([category], session);
         const existing = await Policy.findById(category).session(session);
         if ((existing?.__v ?? -1) !== version) throw conflict;
         const before = existing?.toObject();

@@ -51,7 +51,9 @@ export default function Suppliers() {
       })} /> : <>
     <form onSubmit={create}><h2>Create supplier</h2><label>Name <input name="name" maxLength={200} required /></label> <label>Contact email {/* Temp Mail extensions may decorate email inputs before hydration. */}<input suppressHydrationWarning type="email" name="contactEmail" maxLength={254} /></label> <button disabled={busy}>Create pending supplier</button></form>
     <button disabled={busy} onClick={() => run(async () => { await load(); setEdit(null); })}>Reload</button>
-    <ReviewQueue rules={rules} categoryNames={categoryNames} suppliers={suppliers} busy={busy} onReview={setEdit} />
+    <ReviewQueue rules={rules} categoryNames={categoryNames} suppliers={suppliers} busy={busy} onReview={row => setEdit({ ...row,
+      authorisations: row.authorisations.filter(doc => Object.hasOwn(categoryNames, doc.category))
+    })} />
     {edit && <form ref={reviewForm} onSubmit={event => { event.preventDefault(); run(async () => {
       const saved = suppliers.find(supplier => supplier._id === edit._id);
       const previous = new Map(saved?.authorisations.map(doc => [doc._id, doc]));
@@ -81,6 +83,8 @@ export default function Suppliers() {
       <p>To verify: attach evidence for the selected category, enter its document reference and expiry, mark it APPROVED, then choose VERIFIED for the supplier and save. Both review notes are required.</p>
       <p>The document reference is the licence or permit number. It is separate from the inventory batch number.</p>
       <h2>Review {edit.name}</h2>
+      {suppliers.find(row => row._id === edit._id)?.authorisations.filter(doc => !Object.hasOwn(categoryNames, doc.category))
+        .map(doc => <p key={doc._id}>Archived category · {doc.category} · {doc.title} <DownloadFile file={doc.attachment} /></p>)}
       <p>New approvals and changes to the title, category, reference or expiry require a supporting file. New documents can stay pending without a file. Add a separate entry for a renewal to preserve the prior record.</p>
       <label>Status <select value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value })}>{['PENDING', 'VERIFIED', 'SUSPENDED'].map(status => <option key={status}>{status}</option>)}</select></label>
       <label>Review note <textarea required maxLength={2000} value={edit.reviewNote} onChange={e => setEdit({ ...edit, reviewNote: e.target.value })} /></label>

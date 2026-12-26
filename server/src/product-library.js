@@ -3,6 +3,8 @@ import { categoryNames } from '../../shared/supplier-review.mjs';
 import { prepareFile } from './attachments.js';
 
 const Category = mongoose.model('ProductCategory', new mongoose.Schema({
+  archivedAt: Date, mergedInto: String, revision: { type: Number, default: 0 },
+  labelKey: { type: String, unique: true, sparse: true },
   _id: String, name: { type: String, required: true }, createdBy: mongoose.Schema.Types.ObjectId
 }, { timestamps: true }));
 
@@ -13,21 +15,79 @@ const Photo = mongoose.model('ProductPhoto', new mongoose.Schema({
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 
 export async function categoryList() {
-  const custom = await Category.find().sort({ name: 1 }).select('name').lean();
+  const custom = await Category.find({ archivedAt: null }).sort({ name: 1 }).select('name').lean();
   return { ...categoryNames, ...Object.fromEntries(custom.map(row => [row._id, row.name])) };
 }
 
-export async function createCategory(value, actor, session) {
+// Take a write lock in the same transaction as each new category reference.
+export async function lockCategories(codes, session) {
+  for (const code of [...new Set(codes)].sort()) {
+    if (Object.hasOwn(categoryNames, code)) continue;
+    const result = await Category.updateOne({ _id: code, archivedAt: null }, { $inc: { revision: 1 } }, { session });
+    if (!result.matchedCount) throw Object.assign(new Error('Category changed. Reload before saving.'), { status: 409 });
+  }
+}
+
+export async function closeCategory(code, body, session) {
+  const { action, target, previous, destinationName, count } = body || {};
+  const merge = action === 'merge';
+  if (!merge && action !== 'retire') throw invalid('Choose merge or retire.');
+  const source = await Category.findById(code).session(session);
+  if (!source || source.archivedAt) throw invalid('Select an active custom category.');
+  if (source.name !== previous) throw Object.assign(new Error('Category changed. Reload first.'), { status: 409 });
+  const Product = mongoose.model('Product');
+  const ids = await Product.find({ category: code }).session(session).distinct('_id');
+  if (!merge && ids.length) throw invalid('Move all products before retiring this category.');
+  if (merge) {
+    if (typeof target !== 'string' || target === code) throw invalid('Choose a different destination.');
+    await lockCategories([target], session);
+    const label = categoryNames[target] ?? (await Category.findById(target).session(session))?.name;
+    if (label !== destinationName || count !== ids.length) {
+      throw Object.assign(new Error('Destination or product count changed. Reload first.'), { status: 409 });
+    }
+    if (await mongoose.model('AdvisoryRule').exists({ product: { $in: ids }, status: 'ACTIVE' }).session(session)) {
+      throw invalid('Retire active guidance for these products before merging.');
+    }
+    // Preserve product IDs and all historical line items. Eligibility uses the destination code.
+    await Product.updateMany({ category: code }, { $set: { category: target }, $inc: { __v: 1 } }, { session });
+    source.mergedInto = target;
+  }
+  source.archivedAt = new Date();
+  await source.save({ session });
+  return { code, name: source.name, action, moved: ids.length, target: source.mergedInto };
+}
+
+function categoryLabel(value) {
   const name = typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/g, ' ') : '';
   const code = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   if (name.length > 64 || !/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) {
     throw invalid('Enter a category name with 2–64 characters, starting with a letter and using English letters for its code.');
   }
   const reserved = Object.values(categoryNames).some(label => label.toUpperCase() === name.toUpperCase());
-  if (reserved || Object.hasOwn(categoryNames, code) || await Category.exists({ _id: code }).session(session)) {
+  if (reserved || Object.hasOwn(categoryNames, code)) throw Object.assign(new Error('This category already exists.'), { status: 409 });
+  return { name, code };
+}
+
+export async function renameCategory(id, value, previous, session) {
+  if (typeof previous !== 'string') throw invalid('Provide the current category name.');
+  const { name, code } = categoryLabel(value);
+  const row = await Category.findById(id).session(session);
+  if (!row || row.archivedAt) throw invalid('Choose a custom category.');
+  if (row.name !== previous) throw Object.assign(new Error('Category changed. Reload before renaming.'), { status: 409 });
+  if (code !== id && await Category.exists({ _id: code }).session(session)) {
     throw Object.assign(new Error('This category already exists.'), { status: 409 });
   }
-  await Category.create([{ _id: code, name, createdBy: actor }], { session });
+  row.set({ name, labelKey: code });
+  await row.save({ session });
+  return { code: id, name };
+}
+
+export async function createCategory(value, actor, session) {
+  const { name, code } = categoryLabel(value);
+  if (await Category.exists({ _id: code }).session(session)) {
+    throw Object.assign(new Error('This category already exists.'), { status: 409 });
+  }
+  await Category.create([{ _id: code, name, labelKey: code, createdBy: actor }], { session });
   return { code, name };
 }
 

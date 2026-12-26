@@ -3,7 +3,7 @@
 Keep these cases separate from the [core checklist](PROGRESS.md). Pick them up after the essential customer and admin journeys work. Promote a case sooner if it blocks a core workflow or exposes customer data.
 
 ## Catalogue
-- Merge duplicate categories, rename labels and retire categories while preserving order history.
+- Completed under Products — rename, merge and retire custom categories. Order snapshots retain original codes. Recheck supplier clearance for the destination before merging.
 - Add multi-photo galleries, per-offer photos, bulk image imports and photo ordering.
 - Review mixed-script category names and localised labels.
 - Add category-specific issue types and condition questions after the product owner defines them. New categories use the common report options today.

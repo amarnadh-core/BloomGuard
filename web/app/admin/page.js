@@ -1,4 +1,5 @@
 'use client';
+import CategoryActions from './CategoryActions';
 import ProductPhoto from './ProductPhoto';
 import { encodeFile } from '../components/Attachment';
 import { categoryNames } from '../../../shared/supplier-review.mjs';
@@ -7,6 +8,8 @@ const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const empty = { name: '', category: 'PHEROMONE_TRAP', targetPests: [], outputUnit: '', active: false };
 export default function Admin() {
   const [registry, setRegistry] = useState(categoryNames);
+  const [renameCode, setRenameCode] = useState('');
+  const custom = Object.keys(registry).filter(code => !Object.hasOwn(categoryNames, code));
   const [notice, setNotice] = useState('');
   const [products, setProducts] = useState([]), [audit, setAudit] = useState([]), [editing, setEditing] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(true);
   async function request(path, options = {}) {
@@ -26,6 +29,20 @@ export default function Admin() {
 
       setNotice(`${saved.name} registered. Approve this category in Suppliers before publishing an offer.`);
       form.reset();
+    });
+  }
+  function renameCategory(event) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get('name');
+    const previous = registry[renameCode];
+    setNotice('');
+    run(async () => {
+      const saved = await request('/categories/' + encodeURIComponent(renameCode), {
+        method: 'PUT', body: JSON.stringify({ name, previous })
+      });
+      setRegistry(current => ({ ...current, [saved.code]: saved.name }));
+      setNotice(`${previous} renamed to ${saved.name}. Product and supplier links preserved.`);
+      setRenameCode('');
     });
   }
   async function save(event) {
@@ -53,6 +70,26 @@ export default function Admin() {
       <button disabled={busy}>Register category</button>
       <small>Categories are shared with supplier approvals. Check the spelling before saving.</small>
     </form>
+    {custom.length > 0 && <details>
+      <summary>Rename a custom category</summary>
+      <form className="category-create" onSubmit={renameCategory}>
+        <label>Custom category <select required disabled={busy} value={renameCode} onChange={event => setRenameCode(event.target.value)}>
+          <option value="">Choose category</option>
+          {custom.map(code => <option key={code} value={code}>{registry[code]}</option>)}
+        </select></label>
+        <label>New display name <input key={renameCode} name="name" required minLength={2} maxLength={64}
+          defaultValue={registry[renameCode] || ''} disabled={busy || !renameCode} /></label>
+        <button disabled={busy || !renameCode}>Save name</button>
+      </form>
+    </details>}
+    {custom.length > 0 && <CategoryActions key={JSON.stringify(registry)} registry={registry} custom={custom}
+      busy={busy || !!editing} request={request} run={run} onClosed={async result => {
+        setRenameCode('');
+        setNotice(result.action === 'merge'
+          ? `${result.name} merged into ${registry[result.target]}. Moved ${result.moved} ${result.moved === 1 ? 'product' : 'products'}.`
+          : `${result.name} retired. Order history preserved.`);
+        await load();
+      }} />}
     {notice && <p role="status">{notice}</p>}
     <button disabled={busy} onClick={() => setEditing({ ...empty, targetPests: [] })}>Create product</button> <button disabled={busy} onClick={() => run(async () => { await load(); setEditing(null); })}>Reload</button>
     {editing && <form key={editing._id || 'new'} onSubmit={save} style={{ display: 'grid', gap: 16, padding: 24 }}>
