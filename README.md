@@ -61,6 +61,7 @@ can leave test rows behind. Keep this command separate from the mocked browser s
 ### Backup and recovery rehearsal
 
 See the [isolated recovery runbook](RECOVERY.md) for prerequisites, test results and remaining production checks. Run `npm run rehearse:recovery` after installing the local tools. The rehearsal creates and removes two temporary MongoDB environments with fictional data and keeps payment on hold.
+See [launch checks and rollback instructions](READINESS.md) for the isolated browser rehearsal and outstanding provider checks.
 
 ### Local development
 

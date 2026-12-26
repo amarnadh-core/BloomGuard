@@ -6,6 +6,7 @@ import { access, mkdtemp, rm, stat, copyFile, appendFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { performance } from 'node:perf_hooks';
@@ -26,7 +27,7 @@ async function runTool(command, args) {
   return result.stdout.trim().split(/\r?\n/)[0];
 }
 
-async function onNewServer(fn) {
+export async function onNewServer(fn) {
   const { MongoMemoryReplSet } = require('mongodb-memory-server-core');
   const replica = await MongoMemoryReplSet.create({
     binary: { systemBinary: process.env.MONGOMS_SYSTEM_BINARY },
@@ -165,7 +166,7 @@ async function main() {
   console.log(JSON.stringify(report, null, 2));
 }
 
-main().catch(error => {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) main().catch(error => {
   console.error(error.name, error.message.split('\n')[0].slice(0, 200));
   process.exitCode = 1;
 });
