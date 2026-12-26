@@ -1,5 +1,6 @@
 # Dependencies and npm cache
 node_modules/
+.local-rollback-*/
 .npm/
 
 # Next.js production, development and static export

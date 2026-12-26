@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**Next essential task — E03 production readiness.** Start with a backup and recovery rehearsal in an isolated environment. F06 still requires category-specific sign-off. Keep payment on hold.
+**E03 production readiness.** Demo backup exception recorded. [Provider checks](READINESS.md) are paused. Test alert and payment remain on hold. F06 document rules are implemented. Legal sign-off is on hold. Keep [special cases](FOLLOW_UPS.md) separate.
 
 ## Implemented workflows
 
@@ -69,8 +69,19 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
-  - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
+  - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off remains on hold.
+  - [x] Admins can set required document titles per category under Suppliers → Document requirements. Approval and renewal require a current approved file for every listed type. Existing approvals retain their terms until renewal. Verified with isolated API fixtures and desktop and mobile browser checks.
+  - [ ] Legal sign-off on category requirements. On hold by owner request.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
+  - [x] Local recovery rehearsal — two runs passed. [Runbook and evidence](RECOVERY.md). The second restore matched 14 collections, 21 documents and 27 indexes. Signed-in API checks passed in 2.47 seconds from recovery start. Damaged archive rejected. No gateway or production data used.
+  - [x] Demo only — owner confirmed Free tier with backups inactive. Skip a hosted restore on this temporary database.
+  - [ ] Before launch, verify [backup and restore](RECOVERY.md) on the final database against agreed recovery targets.
+  - [x] Keep the new backend connection to `bloomguard_demo`. Storefront, customer orders and admin checks passed after redeployment.
+  - [x] Verified the live frontend API address and browser origin settings.
+  - [ ] Finish [access review](READINESS.md). Confirm the app role, local credential rotation and provider settings.
+  - [ ] Test alert delivery and acknowledgement. On hold until the owner resumes testing.
+  - [x] Signed-in customer and admin checks passed against the demo frontend and API. See [live evidence](READINESS.md).
+  - [x] [Isolated rollback and roll-forward](READINESS.md) passed with both roles and the same fictional orders.
 
 ## Payment on hold
 
@@ -98,3 +109,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v2 · 2026-12-26 | Owner added A06 and A07 to the baseline. Both passed locally. Additional scenarios tracked separately. | 21/25 (84.0%) | 21/28 (75.0%) | P01–P03 |
 | v2 · 2026-12-26 | F07 replacement, retirement and audit walkthrough passed. E02 started. | 22/25 (88.0%) | 22/28 (78.6%) | P01–P03 |
 | v2 · 2026-12-26 | E02 required check enforced on main. GitHub blocked PR #1. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |
+| v2 · 2026-12-26 | E03 recovery, isolated rollback and live signed-in checks passed. Production evidence still open. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |

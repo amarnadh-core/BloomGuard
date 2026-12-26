@@ -1,22 +1,24 @@
 import mongoose from 'mongoose';
+import { installRequirements, reviewRequirements } from './document-requirements.js';
 import { categoryList } from './product-library.js';
 import { attachmentInfo, parseFiles, prepareFile, storeFile, removeFile } from './attachments.js';
 
 
-import { categories, currentApproval, needsUpload } from '../../shared/supplier-review.mjs';
+import { categories, categoryApproved, currentApproval, needsUpload } from '../../shared/supplier-review.mjs';
 export { categories };
 export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
   name: { type: String, required: true, maxlength: 200, immutable: true },
   nameKey: { type: String, required: true, unique: true, immutable: true },
   contactEmail: String, status: { type: String, enum: ['PENDING', 'VERIFIED', 'SUSPENDED'], default: 'PENDING' },
   reviewNote: String, reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date,
+  appliedRequirements: [{ _id: false, category: String, titles: [String] }],
   authorisations: [{ title: String, reference: String, category: String, expiresAt: Date,
     status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED'], default: 'PENDING' }, reviewNote: String,
     reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date, attachment: attachmentInfo }]
 }, { timestamps: true, optimisticConcurrency: true }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export function eligible(supplier, category, now = Date.now()) {
-  return supplier?.status === 'VERIFIED' && supplier.authorisations.some(doc => doc.category === category && currentApproval(doc, now));
+  return supplier?.status === 'VERIFIED' && categoryApproved(supplier, category, now);
 }
 export async function checkSupplier(product, session) {
   const query = product.supplierId ? { _id: product.supplierId } : { nameKey: product.supplier?.trim().toLowerCase() };
@@ -26,6 +28,7 @@ export async function checkSupplier(product, session) {
 }
 export function installSuppliers(app) {
   const route = fn => async (req, res, next) => { try { await fn(req, res); } catch (err) { if (err.status) return res.status(err.status).json({ error: { message: err.message } }); next(err); } };
+  installRequirements(app, route);
   app.get('/api/v1/admin/suppliers', route(async (_req, res) => res.json({ data: await Supplier.find().sort({ createdAt: -1 }).limit(200) })));
   app.post('/api/v1/admin/suppliers', route(async (req, res) => {
     const { name, contactEmail = '' } = req.body || {};
@@ -65,6 +68,7 @@ export function installSuppliers(app) {
       const before = supplier.toObject();
       const retained = new Set();
       const reviewed = [];
+      const changed = new Set();
       for (const [index, doc] of docs.entries()) {
         const input = authorisations[index];
         const prior = input._id && supplier.authorisations.id(input._id);
@@ -80,8 +84,12 @@ export function installSuppliers(app) {
         const attachment = uploads[index]
           ? await storeFile(uploads[index], 'authorisation', req.auth.sub, session)
           : prior?.attachment;
+        if (doc.status === 'APPROVED' && (prior?.status !== 'APPROVED' || uploads[index] || needsUpload(doc, prior))) {
+          changed.add(doc.category);
+        }
         reviewed.push({ ...doc, _id: prior?._id, attachment });
       }
+      supplier.appliedRequirements = await reviewRequirements(supplier, status, reviewed, changed, registered, session);
       const keep = new Set(reviewed.map(doc => String(doc.attachment?.id)));
       for (const prior of supplier.authorisations) {
         if (prior.attachment && !keep.has(String(prior.attachment.id))) await removeFile(prior.attachment.id, session);
