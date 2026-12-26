@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**F01 — Demo batch allocation.** Use a fictional order in an isolated demo environment. Keep real unpaid orders blocked. F02 will then exercise the existing shipment and report screens from that starting point.
+**F03 — Shipping.** Agree how to charge for a multi-supplier order, which destinations are covered and when free delivery applies. Verify checkout and order history against approved examples.
 
 ## Implemented workflows
 
@@ -38,10 +38,12 @@ The evidence column identifies where to check the implementation. Existing verif
 
 - [x] E01 Automated checks cover builds, production dependency advisories, unit checks, database writes and browser checkout. Evidence — `.github/workflows/regression.yml` and `35854fe`.
 
+### Demo fulfilment
+
+- [x] F01 Demo batch allocation — assign eligible stock to a fictional order, enforce expiry and available quantity, prevent duplicate allocation on retry and verify that real unpaid orders remain blocked. Evidence — `tests/delivery.demo.spec.js` and `tests/demo-allocation.mjs` on desktop and mobile.
+- [x] F02 Demo delivery walkthrough — exercise two supplier shipments independently through tracking and delivery, submit a quality report, verify the review from both accounts and clean up fixtures in an automated browser check. Evidence — `tests/delivery.demo.spec.js` and `tests/demo-allocation.mjs` on desktop and mobile.
 ## Open work
 
-- [ ] F01 Demo batch allocation — assign eligible stock to a fictional order, enforce expiry and available quantity, prevent duplicate allocation on retry and verify that real unpaid orders remain blocked.
-- [ ] F02 Demo delivery walkthrough — exercise two supplier shipments independently through tracking and delivery, submit a quality report, verify the review from both accounts and clean up fixtures in an automated browser check.
 - [ ] F03 Shipping — agree delivery rules and verify charges for single and split orders at checkout and in saved orders.
 - [ ] F04 Tax — approve applicable rules and rounding, then verify item, supplier and order totals including shipping against agreed examples.
 - [ ] F05 Claims — approve reporting windows and outcomes, enforce deadlines and show customers the next step for replacement or refund recommendations.
@@ -70,3 +72,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | Baseline | Change | Active | Full | Held |
 | --- | --- | --- | --- | --- |
 | v1 · fab01f7 | Initial inventory through browser-tested quality reports | 14/23 (60.9%) | 14/26 (53.8%) | P01–P03 |
+| v1 · delivery walkthrough | F01 and F02 passed with isolated fixtures, concurrent retries and two browser sizes | 16/23 (69.6%) | 16/26 (61.5%) | P01–P03 |

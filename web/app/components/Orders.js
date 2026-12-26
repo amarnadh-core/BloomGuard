@@ -8,6 +8,16 @@ const fields = [['name', 'Recipient name'], ['phone', 'Phone'], ['line1', 'Stree
 const money = paise => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const formatAddress = address => [address.name, address.line1, address.line2, address.city, address.state, address.postalCode].filter(Boolean).join(', ');
 
+function DeliveryProgress({ splits }) {
+  const delivered = splits.filter(split => split.status === 'DELIVERED').length;
+  if (splits.length < 2 || splits.every(split => ['PENDING_PAYMENT', 'CANCELLED'].includes(split.status))) return null;
+  return <div className="delivery-progress">
+    <strong>{delivered} of {splits.length} shipments delivered</strong>
+    <progress aria-label="Delivered shipments" value={delivered} max={splits.length} />
+    {delivered < splits.length && <small>Each supplier ships separately. You can report an issue as soon as an item arrives.</small>}
+  </div>;
+}
+
 export default function Orders({ api, token, checkout, cart = [], onClose, onCreated, onRefreshBasket }) {
   const [stale, setStale] = useState(false);
   const [previousSubtotal, setPreviousSubtotal] = useState(null);
@@ -111,9 +121,11 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
     {orders.map(order => <article key={order._id} style={{ padding: '20px 0', borderBottom: '1px solid #ccc' }}>
       <strong>Order {order._id}</strong><p>{new Date(order.createdAt).toLocaleString('en-IN')} · {order.status.replaceAll('_', ' ')}</p>
       <p>Deliver to {formatAddress(order.address)}</p>
+      <DeliveryProgress splits={order.splits} />
       {order.splits.map(split => <section key={split._id}>
         <h4>{split.supplier} · {split.status.replaceAll('_', ' ')}</h4>
         {split.trackingNumber && <p>Carrier: {split.carrier} · Tracking: {split.trackingNumber}</p>}
+        {split.shippedAt && <p>Shipped {new Date(split.shippedAt).toLocaleString('en-IN')}</p>}
         {split.deliveredAt && <p>Delivered {new Date(split.deliveredAt).toLocaleString('en-IN')}</p>}
         <ul>{split.items.map(item => <li key={item._id}>
           {item.name}{item.packLabel && ` · ${item.packLabel}`} × {item.quantity} — {money(item.totalPaise)}

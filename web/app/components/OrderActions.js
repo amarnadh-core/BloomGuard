@@ -9,7 +9,8 @@ export default function OrderActions({ order, request, refresh }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const delivered = order.splits.filter(split => split.status === 'DELIVERED').flatMap(split => split.items);
   const [selected, setSelected] = useState('');
-  const item = delivered.find(item => item._id === selected) || delivered[0];
+  const eligible = delivered.filter(line => line.batchId && !reports.some(report => report.itemId === line._id));
+  const item = eligible.find(item => item._id === selected) || eligible[0];
   async function load() { setReports(await request(`/orders/${order._id}/incidents`)); }
   useEffect(() => { load().catch(err => setError(err.message)); }, [order._id]);
   async function run(fn) { setBusy(true); setError(''); try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); } }
@@ -30,7 +31,7 @@ export default function OrderActions({ order, request, refresh }) {
         await load();
       });
     }} style={{ display: 'grid', gap: 10, marginTop: 20 }}><h4>Report a delivery quality issue</h4>
-      <label>Delivered item <select value={item._id} onChange={event => setSelected(event.target.value)}>{delivered.map(item => <option key={item._id} value={item._id}>{item.name} · batch {item.batchId || 'unassigned'}</option>)}</select></label>
+      <label>Delivered item <select value={item._id} onChange={event => setSelected(event.target.value)}>{eligible.map(item => <option key={item._id} value={item._id}>{item.name} · batch {item.batchId || 'unassigned'}</option>)}</select></label>
       <label>Issue <select name="type">{types.map(type => <option key={type}>{type}</option>)}</select></label>
       {arrivalConditions[item.category] && <label>Condition on arrival (optional)
         <select name="condition">
@@ -45,9 +46,10 @@ export default function OrderActions({ order, request, refresh }) {
       <label>Evidence reference (optional) <input name="evidenceReference" maxLength={1000} /></label>
       <FilePicker label="Evidence file (optional)" disabled={busy} />
       <small>Only you and the review team can download this file. Leave out unrelated personal details.</small>
-      <button disabled={busy || !item.batchId || reports.some(report => report.itemId === item._id)}>Submit quality report</button>
+      <button disabled={busy}>Submit quality report</button>
       <p>One report per delivered order item. Refund or replacement requests are reviewed by the team.</p>
     </form>}
+    {delivered.some(line => !line.batchId) && <p>Contact support about delivered items without a batch number.</p>}
     {reports.length > 0 && <button disabled={busy} onClick={() => run(load)}>Refresh quality reports</button>}
     {reports.map(report => <article key={report._id}><h4>{report.productName} · {report.type.replaceAll('_', ' ')}</h4><p>Batch {report.batchId} · {report.status.replaceAll('_', ' ')}</p><p>{report.description}</p><QualityDetails report={report} /><DownloadFile file={report.attachment} />{report.resolution && <p>Review: {report.resolution} · {report.outcome.replaceAll('_', ' ')}</p>}</article>)}
   </section>;

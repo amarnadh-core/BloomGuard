@@ -36,7 +36,9 @@ The browser intercepts API calls with fictional in-memory records. These tests c
 
 ### Authentication and database integration tests
 
-For the signed-in browser test against Atlas, run `npm run test:demo` from the repository root.
+Run `npm run test:demo` from the repository root for the signed-in desktop and mobile checks. Run `npm run test:demo -- delivery.demo.spec.js` for delivery alone.
+
+The delivery test creates two fictional suppliers, a buyer, a reviewer and two separate orders. It checks that unpaid fulfilment stays blocked. A second fixture starts confirmed and uses a test-only allocator in a MongoDB transaction. Each line needs one batch with sufficient stock beyond the shelf-life cutoff. Earlier eligible expiry dates take priority. The test checks rollback and concurrent retries, tracks both shipments, reviews a report and removes its records. No payment or live allocation endpoint is involved.
 It uses the local storefront on port 3199, a local Express instance on 4199, and the
 `bloomguard_demo` database. Leave both ports free and run the mocked browser suite separately.
 Each desktop and mobile run registers a fictional customer and temporarily lists an offer
