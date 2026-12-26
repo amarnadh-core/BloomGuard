@@ -4,7 +4,7 @@ Keep these cases separate from the [core checklist](PROGRESS.md). Pick them up a
 
 ## Catalogue
 - Completed under Products — rename, merge and retire custom categories. Order snapshots retain original codes. Recheck supplier clearance for the destination before merging.
-- Add multi-photo galleries, per-offer photos, bulk image imports and photo ordering.
+- Product galleries, cover selection and ordering implemented. Remaining photo work covers per-offer images and bulk imports.
 - Review mixed-script category names and localised labels.
 - Add category-specific issue types and condition questions after the product owner defines them. New categories use the common report options today.
 

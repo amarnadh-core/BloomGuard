@@ -92,6 +92,30 @@ export async function createCategory(value, actor, session) {
 }
 
 export async function photoInput(body) {
+  if (body.photos !== undefined) {
+    if (!Array.isArray(body.photos) || body.photos.length > 6 || body.photo !== undefined ||
+        body.photoAlt !== undefined || body.removePhoto === true) throw invalid('Submit a single gallery with up to six photos.');
+    const entries = [];
+    let total = 0;
+    for (const item of body.photos) {
+      if (!item || typeof item.alt !== 'string' || !item.alt.trim() || item.alt.length > 160) {
+        throw invalid('Describe each photo in up to 160 characters.');
+      }
+      if (item.id !== undefined) {
+        if (typeof item.id !== 'string' || !mongoose.isObjectIdOrHexString(item.id) || item.upload !== undefined) {
+          throw invalid('Invalid saved photo.');
+        }
+        entries.push({ id: item.id, alt: item.alt.trim() });
+      } else {
+        if (!item.upload) throw invalid('Choose an image for each new photo.');
+        const file = await photoInput({ photo: item.upload, photoAlt: item.alt });
+        total += file.bytes.length;
+        if (total > 2 * 1024 * 1024) throw invalid('Upload up to 2 MB of new images per save.');
+        entries.push(file);
+      }
+    }
+    return entries;
+  }
   if (body.removePhoto === true && body.photo) throw invalid('Choose either replacement or removal.');
   if (body.removePhoto === true) return null;
   if (body.photo === undefined && body.photoAlt === undefined) return undefined;
@@ -106,6 +130,26 @@ export async function photoInput(body) {
 
 export async function setPhoto(product, file, session) {
   if (file === undefined) return;
+  if (Array.isArray(file)) {
+    const unused = new Set([product.photo, ...product.additionalPhotos].filter(Boolean).map(row => String(row.id)));
+    const ordered = [];
+    for (const item of file) {
+      if (item.id) {
+        if (!unused.delete(item.id)) throw invalid('Invalid or duplicate photo for this product.');
+        ordered.push(item);
+      } else {
+        const [saved] = await Photo.create([{ bytes: item.bytes, type: item.type }], { session });
+        ordered.push({ id: saved._id, alt: item.alt });
+      }
+    }
+    if (unused.size) await Photo.deleteMany({ _id: { $in: [...unused] } }, { session });
+    product.photo = ordered[0];
+    product.additionalPhotos = ordered.slice(1);
+    return;
+  }
+  if (product.additionalPhotos.length && (!file || file.bytes)) {
+    throw invalid('Reload the product and edit the full gallery.');
+  }
   if (file && !file.bytes) {
     if (!product.photo?.id) throw invalid('Select a photo before entering its description.');
     product.photo.alt = file.alt;

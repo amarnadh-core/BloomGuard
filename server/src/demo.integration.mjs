@@ -37,8 +37,8 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       const ids = await User.find({ email: { $in: emails } }).distinct('_id');
       const owner = { $in: ids };
       const categories = await mongoose.models.ProductCategory.find({ createdBy: owner }).distinct('_id');
-      const products = await mongoose.models.Product.find({ category: { $in: categories }, name: credentials[2].email }).select('photo');
-      const photoIds = products.flatMap(p => p.photo?.id ? [p.photo.id] : []);
+      const products = await mongoose.models.Product.find({ category: { $in: categories }, name: credentials[2].email }).select('photo additionalPhotos');
+      const photoIds = products.flatMap(p => [p.photo, ...(p.additionalPhotos || [])].filter(Boolean).map(row => row.id));
       await mongoose.models.ProductPhoto.deleteMany({ _id: { $in: photoIds } });
       await Offer.deleteMany({ product: { $in: products.map(p => p._id) } });
       await mongoose.models.Product.deleteMany({ _id: { $in: products.map(p => p._id) } });
@@ -337,7 +337,20 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       const revised = await request(edit, 200, admin.token, 'PUT', { ...input, version: product.__v, photoAlt: 'Revised description' });
       assert.equal(revised.photo.id, product.photo.id);
       assert.equal(revised.photo.alt, 'Revised description');
-      const replacement = await request(edit, 200, admin.token, 'PUT', { ...input, version: revised.__v, photo });
+      const galleryInput = { ...input, version: revised.__v, photos: [
+        { upload: photo, alt: 'New cover' }, revised.photo
+      ] };
+      delete galleryInput.photoAlt;
+      await request(edit, 400, admin.token, 'PUT', { ...galleryInput, photos: [revised.photo, revised.photo] });
+      const album = await request(edit, 200, admin.token, 'PUT', galleryInput);
+      assert.equal(album.additionalPhotos[0].id, revised.photo.id);
+      assert.equal((await fetch(url + revised.photo.id)).status, 200);
+      const ordered = await request(edit, 200, admin.token, 'PUT', { ...galleryInput, version: album.__v,
+        photos: [revised.photo, album.photo] });
+      assert.equal(ordered.photo.id, revised.photo.id);
+      const single = await request(edit, 200, admin.token, 'PUT', { ...galleryInput, version: ordered.__v, photos: [ordered.photo] });
+      assert.equal((await fetch(url + album.photo.id)).status, 404);
+      const replacement = await request(edit, 200, admin.token, 'PUT', { ...input, version: single.__v, photo });
       assert.notEqual(product.photo.id, replacement.photo.id);
       assert.equal((await fetch(url + product.photo.id)).status, 404);
       const removed = await request(edit, 200, admin.token, 'PUT', { ...input, version: replacement.__v, removePhoto: true });

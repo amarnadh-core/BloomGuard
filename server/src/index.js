@@ -51,6 +51,7 @@ const productSchema = new mongoose.Schema({
   supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier' },
   name: { type: String, required: true }, category: { type: String, required: true },
   photo: new mongoose.Schema({ id: mongoose.Schema.Types.ObjectId, alt: String }, { _id: false, id: false }),
+  additionalPhotos: [new mongoose.Schema({ id: mongoose.Schema.Types.ObjectId, alt: String }, { _id: false, id: false })],
   targetPests: [String], packLabel: String, price: Number, supplier: String, minShelfLifeDays: { type: Number, default: 0 }, active: { type: Boolean, default: true },
   batches: [{ batchId: String, expiresAt: Date, quantityAvailable: Number }]
 }, { timestamps: true, optimisticConcurrency: true });

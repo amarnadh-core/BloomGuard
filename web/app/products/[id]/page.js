@@ -3,7 +3,7 @@ import { use, useEffect, useState } from 'react';
 import Account from '../../components/Account';
 import Orders from '../../components/Orders';
 import OfferPurchase from '../../components/OfferPurchase';
-import ProductImage from '../../components/ProductImage';
+import { ProductGallery } from '../../components/ProductImage';
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export default function ProductDetail({ params }) {
   const { id } = use(params);
@@ -34,7 +34,7 @@ export default function ProductDetail({ params }) {
   }, [id]);
   return <main id="main-content" style={{ maxWidth: 1100, margin: '40px auto', padding: 24 }}><a href="/#shop">← Catalogue and basket</a><Account user={session?.user} api={api} onSession={startSession} />
     {loading && <p role="status">Loading product…</p>}{error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-    {product && !error && <><section className="detail-hero"><div><div className="eyebrow">THE COLLECTION / {product.categoryName || product.category.replaceAll('_', ' ')}</div><h1>{product.name}</h1><p>Target pests: {product.targetPests.join(', ') || 'Not supplied'}</p><p>Compare packs in {product.outputUnit}. Check each supplier’s minimum order and batch dates below.</p><a className="text-link" href="/#advisory">Check crop/pest advisory ↗</a></div><div className="detail-art"><ProductImage product={product} /></div></section><h2>Compare supplier offers</h2>
+    {product && !error && <><section className="detail-hero"><div><div className="eyebrow">THE COLLECTION / {product.categoryName || product.category.replaceAll('_', ' ')}</div><h1>{product.name}</h1><p>Target pests: {product.targetPests.join(', ') || 'Not supplied'}</p><p>Compare packs in {product.outputUnit}. Check each supplier’s minimum order and batch dates below.</p><a className="text-link" href="/#advisory">Check crop/pest advisory ↗</a></div><ProductGallery key={product._id} product={product} /></section><h2>Compare supplier offers</h2>
       <div tabIndex={0} role="region" aria-label="Scrollable supplier comparison" style={{ overflowX: 'auto' }}><table><caption>Pack prices and availability (pack sizes can differ)</caption><thead><tr><th>Supplier</th><th>Price per pack</th><th>Units per pack</th><th>Minimum packs</th><th>Available packs</th></tr></thead><tbody>{product.offers.map(offer => <tr key={offer._id}><td>{offer.supplier}</td><td>₹{offer.price}</td><td>{offer.unitsPerPack} {product.outputUnit}</td><td>{offer.minOrderQuantity}</td><td>{offer.availablePacks}</td></tr>)}</tbody></table></div>
       {product.offers.map(offer => <article key={offer._id} style={{ padding: '24px 0', borderBottom: '1px solid #ccc' }}><h2>{offer.supplier}</h2><p>₹{offer.price} / {offer.packLabel} · {offer.unitsPerPack} {product.outputUnit} per pack</p><p>Verified supplier with current authorisation for this category. Minimum remaining shelf life: {offer.minShelfLifeDays} days.</p><ul>{offer.batches.map(batch => <li key={batch._id}>{batch.batchId} · {batch.quantityAvailable} packs · expiry (UTC): {new Date(batch.expiresAt).toISOString()}</li>)}</ul><p>Available packs already exclude batches that fail the expiry/shelf-life checks. Checkout revalidates current stock.</p>{session?.user.role !== 'ADMIN' && <OfferPurchase offer={offer} token={session?.token} onMessage={setMessage} onSaved={applySavedLine} />}</article>)}
     </>}

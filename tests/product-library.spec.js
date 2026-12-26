@@ -1,5 +1,21 @@
 const { test, expect } = require('@playwright/test');
 
+test('customer changes the main image and description from gallery thumbnails', async ({ page }) => {
+  const id = '123456789012345678901234';
+  const product = { _id: id, name: 'Demo card', category: 'DEMO', targetPests: [], offers: [],
+    photo: { id: 'front', alt: 'Card front' }, additionalPhotos: [{ id: 'back', alt: 'Card back' }] };
+  await page.route('**/api/v1/products/' + id, route => route.fulfill({ json: { data: product } }));
+  await page.route('**/api/v1/products/*/photos/*', route => route.fulfill({ contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') }));
+  await page.goto('/products/' + id);
+  await expect(page.getByAltText('Card front')).toBeVisible();
+  const back = page.getByRole('button', { name: /View photo 2 of 2/ });
+  await back.click();
+  await expect(back).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByAltText('Card back')).toHaveAttribute('src', /photos\/back$/);
+  await expect(page.getByText('Card back', { exact: true })).toBeVisible();
+});
+
 test('admin registers a category and saves an image with a new product', async ({ page }) => {
   let registry = { PHEROMONE_TRAP: 'Pheromone traps' };
   const products = [];
@@ -30,9 +46,12 @@ test('admin registers a category and saves an image with a new product', async (
     if (type === 'products') {
       if (req.method() === 'POST') {
         const payload = req.postDataJSON();
-        products.push({ ...payload, _id: 'demo', photo: { id: 'photo', alt: payload.photoAlt } });
-        expect(payload.photo.type).toBe('image/png');
-        expect(payload.photo.base64.length).toBeGreaterThan(10);
+        const [cover, second] = payload.photos;
+        expect(cover.alt).toBe('Detail view');
+        expect(second.alt).toBe('Sample yellow card');
+        products.push({ ...payload, _id: 'demo', photo: { id: 'photo', alt: cover.alt } });
+        expect(cover.upload.type).toBe('image/png');
+        expect(cover.upload.base64.length).toBeGreaterThan(10);
       }
       return send(products);
     }
@@ -48,7 +67,12 @@ test('admin registers a category and saves an image with a new product', async (
   await page.locator('input[type=file]').setInputFiles({ name: 'card.png', mimeType: 'image/png',
     buffer: await page.locator('h1').screenshot() });
   await expect(page.getByAltText('Product photo preview')).toBeVisible();
-  await page.locator('[name=photoAlt]').fill('Sample yellow card');
+  await page.getByLabel('Photo description 1').fill('Sample yellow card');
+  await page.locator('input[type=file]').setInputFiles({ name: 'detail.png', mimeType: 'image/png',
+    buffer: await page.locator('h1').screenshot() });
+  await page.getByLabel('Photo description 2').fill('Detail view');
+  await page.getByRole('button', { name: 'Make cover' }).click();
+  await expect(page.getByLabel('Photo description 1')).toHaveValue('Detail view');
   await page.getByRole('button', { name: 'Save product' }).click();
   await expect(page.getByRole('article').filter({ hasText: 'Demo yellow card' })).toContainText('Sticky traps');
   expect(products[0].category).toEqual('STICKY_TRAPS');

@@ -70,14 +70,15 @@ export function installAdmin(app, requireAuth, requireRole) {
     }
     res.status(201).json({ data: category });
   }));
-  app.get('/api/v1/admin/products/:id/photo', route(async (req, res) => {
+  app.get('/api/v1/admin/products/:id/photo/:photo?', route(async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(req.params.id)) return res.sendStatus(404);
-    const product = await mongoose.model('Product').findById(req.params.id).select('photo');
-    if (!product?.photo?.id) return res.sendStatus(404);
-    await sendPhoto(res, product.photo.id);
+    const product = await mongoose.model('Product').findById(req.params.id).select('photo additionalPhotos');
+    const id = req.params.photo || product?.photo?.id;
+    if (!id || ![product?.photo, ...(product?.additionalPhotos || [])].some(row => String(row?.id) === String(id))) return res.sendStatus(404);
+    await sendPhoto(res, id);
   }));
   installSuppliers(app); installAdvisory(app); installAdminContent(app); installAdminOperations(app); installAdminOffers(app);
-  app.get('/api/v1/admin/products', route(async (_req, res) => res.json({ data: await mongoose.model('Product').find().select('name category photo outputUnit targetPests active __v').sort({ createdAt: -1 }).limit(200) })));
+  app.get('/api/v1/admin/products', route(async (_req, res) => res.json({ data: await mongoose.model('Product').find().select('name category photo additionalPhotos outputUnit targetPests active __v').sort({ createdAt: -1 }).limit(200) })));
   app.get('/api/v1/admin/audit', route(async (_req, res) => res.json({ data: await AuditLog.find().sort({ createdAt: -1 }).limit(100) })));
   app.post('/api/v1/admin/products', parseFiles, route(async (req, res) => {
     const data = await productInput(req.body);
