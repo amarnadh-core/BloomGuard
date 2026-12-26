@@ -58,11 +58,13 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 
 - [x] A06 Register product categories in admin and use them for supplier approvals, supplier review, storefront search and filtering. Evidence — `tests/product-library.spec.js`, `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
 - [x] A07 Upload, describe, replace and remove a product photo. Display it on the product card and detail page, with a fallback for products without photos. Evidence — `tests/product-library.spec.js`, `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
+  - Live demo checked — an authenticated customer filtered Inspection Tools and opened [Folding Hand Lens (Demo)](https://bloom-guard-web.vercel.app/products/6b2faf569c6c67934a12f02e). The card and detail page loaded the same photo. Demo offer ₹249, 15 packs at publication. Photo by Simon Speed, [CC0 via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:MagnifyerPartOpen.JPG).
 
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
   - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
 - [ ] F07 Advisory governance — record sources and approval history for compatibility and reference changes, and verify retired entries are excluded.
+  - In progress — local admin history groups revision sources, reviewers and approval events. The demo integration check confirms the admin boundary and draft/retired exclusion from public references. The full replacement and retirement walkthrough remains open.
 - [ ] E02 Release checks — require regression checks before merging and verify a failed check blocks a test merge.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
 

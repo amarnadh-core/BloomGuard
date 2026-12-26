@@ -1,4 +1,5 @@
 'use client';
+import ApprovalHistory from './ApprovalHistory';
 import { useEffect, useState } from 'react';
 const envs = ['Open field', 'Polyhouse', 'Greenhouse'];
 export default function AdvisoryAdmin() {
@@ -35,5 +36,6 @@ export default function AdvisoryAdmin() {
       {rule.approvedAt && <p>Activated {new Date(rule.approvedAt).toISOString()} by {rule.approvedBy}</p>}
       {rule.status === 'DRAFT' && <button disabled={busy} onClick={() => run(async () => { await request(`/rules/${rule._id}/activate`, { method: 'POST' }); await load(); })}>Approve and activate</button>}
       {rule.status === 'ACTIVE' && <button disabled={busy} onClick={() => run(async () => { await request(`/rules/${rule._id}/retire`, { method: 'POST' }); await load(); })}>Retire rule</button>}
+      <ApprovalHistory key={rule.updatedAt} id={rule._id} request={request} />
     </article>)}</main>;
 }

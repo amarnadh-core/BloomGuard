@@ -18,6 +18,25 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 const route = fn => async (req, res, next) => { try { await fn(req, res); } catch (err) { if (err.status) return res.status(err.status).json({ error: { message: err.message } }); next(err); } };
 
 export function installAdvisory(app) {
+  app.get('/api/v1/admin/rules/:id/history', route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) throw fail(400, 'Invalid rule ID.');
+    const selected = await AdvisoryRule.findById(req.params.id).select('key').lean();
+    if (!selected) throw fail(404, 'Rule not found.');
+    const revisions = await AdvisoryRule.find({ key: selected.key })
+      .select('revision status source expert createdAt approvedBy approvedAt')
+      .sort({ revision: -1 }).lean();
+    const actions = ['ADVISORY_DRAFT_CREATED', 'ADVISORY_ACTIVE', 'ADVISORY_RETIRED'];
+    const events = await mongoose.model('AuditLog').find({
+      action: { $in: actions }, 'after._id': { $in: revisions.map(row => row._id) }
+    }).select('actor action createdAt after._id').sort({ createdAt: 1, _id: 1 }).lean();
+    const byRevision = new Map(revisions.map(row => [String(row._id), { ...row, events: [] }]));
+    for (const event of events) {
+      byRevision.get(String(event.after._id))?.events.push({
+        actor: event.actor, action: event.action, at: event.createdAt
+      });
+    }
+    res.json({ data: [...byRevision.values()] });
+  }));
   app.get('/api/v1/admin/rules', route(async (_req, res) => res.json({ data: await AdvisoryRule.find().sort({ createdAt: -1 }).limit(200).populate('product', 'name') })));
   app.post('/api/v1/admin/rules', route(async (req, res) => {
     const b = req.body || {}, data = {};

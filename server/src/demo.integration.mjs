@@ -205,6 +205,29 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
   await t.test('private supplier documents and quality evidence', async reviewTest => {
     const admin = await request('/auth/register', 201, null, 'POST', credentials[2]);
     await User.updateOne({ _id: admin.user.id }, { $set: { role: 'ADMIN' } });
+    await reviewTest.test('admin approval history includes retired sources but public references exclude them', async () => {
+      const Rule = mongoose.model('AdvisoryRule');
+      const key = 'history-' + randomUUID();
+      const record = { key, crop: key, pest: 'Fictional reference', environment: 'Greenhouse', expert: 'Demo reviewer' };
+      try {
+        const [archived, draft] = await Rule.create([
+          { ...record, revision: 1, source: 'Fixture archive', status: 'RETIRED' },
+          { ...record, revision: 2, source: 'Fixture revision', status: 'DRAFT' }
+        ]);
+        await mongoose.model('AuditLog').create({ actor: admin.user.id, action: 'ADVISORY_RETIRED', after: archived.toObject() });
+        const historyPath = '/admin/rules/' + draft.id + '/history';
+        await request(historyPath, 403, token);
+        const revisions = await request(historyPath, 200, admin.token);
+        assert.deepEqual(revisions.map(row => row.revision), [2, 1]);
+        assert.equal(revisions[1].source, 'Fixture archive');
+        assert.equal(revisions[1].events[0].actor, admin.user.id);
+        assert.equal(revisions[1].events[0].action, 'ADVISORY_RETIRED');
+        const references = await request('/advisory/reference', 200);
+        assert.ok(!references.some(row => row.crop === key));
+      } finally {
+        await Rule.deleteMany({ key, crop: key });
+      }
+    });
     const supplier = await request('/admin/suppliers', 201, admin.token, 'POST', { name: credentials[2].email });
     const path = '/admin/suppliers/' + supplier._id;
     const { PDFDocument } = await import('pdf-lib');

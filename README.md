@@ -167,6 +167,8 @@ Run `node src/verify-suppliers.js` from `server/` for supplier permission, categ
 
 ## Advisory rules and dosage
 
+In the admin rule list, choose **View approval history** to see the revisions for the same reference, their sources, reviewers, and recorded creation, activation and retirement events. Only admins can request this history. Missing audit records are identified rather than inferred.
+
 Use **Admin → Advisory rules** (`/admin/advisory`) to create a draft for a crop, pest, environment and canonical product. Enter the approved biological output units per square metre, unit name (matching the product), explanation, source and expert reviewer. Pack conversion is taken independently from each supplier offer, not from a rule-level pack size. Compatibility and dosage currently share a versioned record; separate compatibility/reference-data governance remains future work.
 
 Only an admin can activate or retire a rule. Activation records the approving account/time and replaces the active revision for that combination, preserving old revisions and audited changes. Input rates are never seeded as validated agronomic data. The previously hardcoded sample rate has been removed.

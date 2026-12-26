@@ -42,6 +42,15 @@ try {
   assert.equal((await call('/advisory/recommend', null, 'POST', query)).status, 'NO_MATCH');
   assert.equal((await call(`/admin/rules/${next.data._id}/retire`, tokens[0], 'POST')).http, 200);
   assert.equal((await call('/advisory/recommend', null, 'POST', query)).status, 'NO_MATCH');
+  const history = '/admin/rules/' + next.data._id + '/history';
+  assert.equal((await call(history, tokens[1])).http, 403);
+  const revisions = (await call(history, tokens[0])).data;
+  assert.deepEqual(revisions.map(row => row.revision), [2, 1]);
+  for (const row of revisions) {
+    assert.equal(row.source, input.source);
+    assert.equal(row.status, 'RETIRED');
+    assert.deepEqual(row.events.map(event => event.action), ['ADVISORY_DRAFT_CREATED', 'ADVISORY_ACTIVE', 'ADVISORY_RETIRED']);
+  }
   assert.equal(await mongoose.model('AuditLog').countDocuments({ actor: owners[0] }), 6);
   console.log('PASS: draft exclusion, approval, exact environment matching, unit conversion, pack rounding, revision replacement, retirement, supplier gate, validation and audit trail.');
 } finally {
