@@ -62,15 +62,22 @@ async function mockShop(page, { changedPrice = false, refreshFailure = false, sh
       const splits = [...basket.values()].map(item => ({
         _id: item._id, supplier: item.supplier, status: 'PENDING_PAYMENT',
         items: [{ ...item, totalPaise: item.quantity * item.price * 100 }],
+        deliveryPaise: 5000, totalPaise: item.quantity * item.price * 100 + 5000,
         subtotalPaise: item.quantity * item.price * 100
       }));
       orders.push({ _id: 'test-order', createdAt: new Date().toISOString(), address: addresses[0],
-        status: 'PENDING_PAYMENT', splits, subtotalPaise: splits.reduce((sum, split) => sum + split.subtotalPaise, 0) });
+        status: 'PENDING_PAYMENT', splits, deliveryPaise: 10000, totalPaise: splits.reduce((sum, split) => sum + split.totalPaise, 0),
+        subtotalPaise: splits.reduce((sum, split) => sum + split.subtotalPaise, 0) });
       basket.clear();
       return send(orders[0]);
     }
+    if (path === '/orders' && orders.length) {
+      const prior = { ...orders[0], _id: 'historic', deliveryPaise: undefined, totalPaise: undefined,
+        splits: orders[0].splits.map(split => ({ ...split, deliveryPaise: undefined, totalPaise: undefined })) };
+      return send([...orders, prior]);
+    }
     if (path === '/orders') return send(orders);
-    if (path === '/orders/test-order/incidents') return send([]);
+    if (path === '/orders/test-order/incidents' || path === '/orders/historic/incidents') return send([]);
     return route.fulfill({ status: 404, json: { error: { message: 'Unexpected test request' } } });
   });
   return submissions;
@@ -108,7 +115,7 @@ async function openReview(page) {
   await button('Save address').click();
   await expect(create).toBeEnabled();
   const dialog = page.getByRole('dialog');
-  for (const amount of ['₹900.00', '₹790.00', '₹1,690.00']) await expect(dialog).toContainText(amount);
+  for (const amount of ['₹900.00', '₹790.00', '₹1,690.00', '₹950.00', '₹840.00', '₹100.00', '₹1,790.00']) await expect(dialog).toContainText(amount);
   return { create, dialog };
 }
 
@@ -116,23 +123,29 @@ test('signed-in customer reviews two suppliers and creates one unpaid order', as
   const submissions = await mockShop(page);
   const { create, dialog } = await openReview(page);
   await create.click();
-  await expect(dialog.getByRole('article')).toContainText('PENDING PAYMENT');
+  await expect(dialog.getByRole('article').first()).toContainText('PENDING PAYMENT');
   expect(submissions).toHaveLength(1);
+  expect(submissions[0].deliveryPaise).toBe(10000);
   expect(submissions[0].key).toBeTruthy();
   expect(submissions[0].addressId).toBe('fictional-address');
   expect(submissions[0].review).toEqual(expect.arrayContaining([
-    { offerId: 'a', quantity: 2, unitPricePaise: 45000, packLabel: '5 traps per pack' },
-    { offerId: 'b', quantity: 1, unitPricePaise: 79000, packLabel: '10 traps per pack' }
+    { offerId: 'a', supplierId: 'a', quantity: 2, unitPricePaise: 45000, packLabel: '5 traps per pack' },
+    { offerId: 'b', supplierId: 'b', quantity: 1, unitPricePaise: 79000, packLabel: '10 traps per pack' }
   ]));
   await page.reload();
   await page.getByRole('button', { name: 'My orders' }).click();
   await expect(page.getByRole('button', { name: 'Basket 0' })).toBeVisible();
-  const history = dialog.getByRole('article');
+  const legacy = dialog.getByRole('article').filter({ hasText: 'Order historic' });
+  await expect(legacy).toContainText('Delivery fee was not recorded');
+  await expect(legacy).not.toContainText('₹1,790.00');
+  const history = dialog.getByRole('article').filter({ hasText: 'Order test-order' });
   await expect(history).toHaveCount(1);
   await expect(history).toContainText('Test Unit B');
   await expect(history).toContainText('5 traps per pack × 2');
   await expect(history).toContainText('10 traps per pack × 1');
   await expect(history).toContainText('₹1,690.00');
+  await expect(history).toContainText('Delivery (2 shipments)');
+  await expect(history).toContainText('₹1,790.00');
 });
 
 test('a price conflict keeps checkout open and the basket intact', async ({ page }) => {
@@ -145,10 +158,11 @@ test('a price conflict keeps checkout open and the basket intact', async ({ page
   await expect(create).toBeDisabled();
   await dialog.getByRole('button', { name: 'Refresh basket' }).click();
   await expect(dialog).toContainText('₹1,790.00');
+  await expect(dialog).toContainText('₹1,890.00');
   await expect(dialog.getByRole('radio')).toBeChecked();
   expect(submissions).toHaveLength(1);
   await create.click();
-  await expect(dialog.getByRole('article')).toContainText('₹1,790.00');
+  await expect(dialog.getByRole('article').first()).toContainText('₹1,890.00');
   expect(submissions).toHaveLength(2);
   expect(submissions[1].review.find(line => line.offerId === 'a').unitPricePaise).toBe(50000);
   expect(submissions[1].addressId).toBe(submissions[0].addressId);

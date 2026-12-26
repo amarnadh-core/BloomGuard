@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { resolveOffer, isEligibleOffer, availablePacks } from './offers.js';
 import { installCustomerOperations } from './operations.js';
-import { matchesReview } from '../../shared/order-review.mjs';
+import { matchesReview, shipmentTotals, deliveryPerShipmentPaise } from '../../shared/order-review.mjs';
 
 const addressFields = {
   name: { type: String, required: true, maxlength: 100 }, phone: { type: String, required: true },
@@ -16,8 +16,8 @@ const Order = mongoose.model('Order', new mongoose.Schema({
   status: { type: String, default: 'PENDING_PAYMENT', enum: ['PENDING_PAYMENT', 'CANCELLED', 'CONFIRMED', 'PROCESSING', 'PARTIALLY_SHIPPED', 'SHIPPED', 'DELIVERED'] },
   cancelledAt: Date, cancellationReason: String,
   address: new mongoose.Schema(addressFields, { _id: false }),
-  currency: { type: String, default: 'INR' }, subtotalPaise: Number,
-  splits: [{ supplierId: mongoose.Schema.Types.ObjectId, supplier: String, status: { type: String, default: 'PENDING_PAYMENT', enum: ['PENDING_PAYMENT', 'CANCELLED', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED'] }, subtotalPaise: Number,
+  currency: { type: String, default: 'INR' }, subtotalPaise: Number, deliveryPaise: Number, totalPaise: Number,
+  splits: [{ supplierId: mongoose.Schema.Types.ObjectId, supplier: String, status: { type: String, default: 'PENDING_PAYMENT', enum: ['PENDING_PAYMENT', 'CANCELLED', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED'] }, subtotalPaise: Number, deliveryPaise: Number, totalPaise: Number,
     carrier: String, trackingNumber: String, shippedAt: Date, deliveredAt: Date,
     items: [{ offerId: mongoose.Schema.Types.ObjectId, unitsPerPack: Number, outputUnit: String, productId: mongoose.Schema.Types.ObjectId, name: String, category: String, batchId: String, packLabel: String, quantity: Number, unitPricePaise: Number, totalPaise: Number }] }]
 }, { timestamps: true, optimisticConcurrency: true }));
@@ -90,11 +90,15 @@ export function installOrders(app, requireAuth, requireRole) {
           split.subtotalPaise += totalPaise;
         }
         const splits = [...groups.values()];
-        if (req.body.review !== undefined && !matchesReview(req.body.review, splits)) {
-          throw fail(409, 'Your basket, pack details or prices changed. Refresh your basket and review it again.');
+        const subtotal = splits.reduce((sum, split) => sum + split.subtotalPaise, 0);
+        if (!Number.isSafeInteger(subtotal + splits.length * deliveryPerShipmentPaise)) throw fail(409, 'Order amount exceeds the supported range.');
+        const totals = shipmentTotals(subtotal, splits.length);
+        if (req.body.deliveryPaise !== totals.deliveryPaise || !matchesReview(req.body.review, splits)) {
+          throw fail(409, 'Your basket, supplier, delivery fee or prices changed. Refresh your basket and review it again.');
         }
+        for (const split of splits) Object.assign(split, shipmentTotals(split.subtotalPaise));
         const snapshot = Object.fromEntries(Object.keys(addressFields).map(key => [key, address[key]]));
-        [result] = await Order.create([{ owner: req.auth.sub, checkoutKey, address: snapshot, splits, subtotalPaise: splits.reduce((sum, split) => sum + split.subtotalPaise, 0) }], { session });
+        [result] = await Order.create([{ owner: req.auth.sub, checkoutKey, address: snapshot, splits, ...totals }], { session });
         cart.items = []; await cart.save({ session });
       });
     } catch (error) {

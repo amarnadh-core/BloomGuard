@@ -12,13 +12,26 @@ test('checkout groups by supplier and totals in paise', () => {
   const review = reviewBasket(items);
   assert.deepEqual(review.groups.map(group => group.subtotalPaise), [93075, 79000]);
   assert.equal(review.subtotalPaise, 172075);
+  assert.deepEqual(review.groups.map(group => group.deliveryPaise), [5000, 5000]);
+  assert.deepEqual(review.groups.map(group => group.totalPaise), [98075, 84000]);
+  assert.equal(review.deliveryPaise, 10000);
+  assert.equal(review.totalPaise, 182075);
+});
+
+test('delivery is charged once for the same supplier across quantities and packs', () => {
+  const single = reviewBasket([items[0], items[2]]);
+  assert.equal(single.deliveryPaise, 5000);
+  assert.equal(single.totalPaise, 98075);
+  assert.equal(reviewBasket([]).totalPaise, 0);
+  const namesakes = reviewBasket([items[0], { ...items[1], supplier: items[0].supplier }]);
+  assert.equal(namesakes.deliveryPaise, 10000);
 });
 
 test('checkout checks every offer once, regardless of supplier order', () => {
   const { lines } = reviewBasket(items);
-  const splits = [{ items: [lines[1]] }, { items: [lines[2], lines[0]] }];
+  const splits = [{ supplierId: 'two', items: [lines[1]] }, { supplierId: 'one', items: [lines[2], lines[0]] }];
   assert.equal(matchesReview(lines, splits), true);
-  for (const change of [{ unitPricePaise: 1 }, { quantity: 3 }, { packLabel: 'Changed' }, { offerId: 'b' }]) {
+  for (const change of [{ supplierId: 'two' }, { unitPricePaise: 1 }, { quantity: 3 }, { packLabel: 'Changed' }, { offerId: 'b' }]) {
     assert.equal(matchesReview([{ ...lines[0], ...change }, ...lines.slice(1)], splits), false);
   }
   for (const invalid of [null, [], lines.slice(1), [...lines, lines[0]]]) {

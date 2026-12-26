@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**F03 — Shipping.** Agree how to charge for a multi-supplier order, which destinations are covered and when free delivery applies. Verify checkout and order history against approved examples.
+**F03 — Shipping.** The owner chose one fee per supplier shipment. Confirm the demo rate of ₹50, coverage across all accepted addresses and whether any free-delivery exception applies.
 
 ## Implemented workflows
 
@@ -45,6 +45,8 @@ The evidence column identifies where to check the implementation. Existing verif
 ## Open work
 
 - [ ] F03 Shipping — agree delivery rules and verify charges for single and split orders at checkout and in saved orders.
+  - Implemented the supplier rule using a provisional flat ₹50 per shipment. One supplier with two packs at ₹450 gives ₹950 before tax. Adding a second supplier with ₹790 in products gives ₹1,790 before tax. Awaiting approval of amount, coverage and exceptions.
+  - Evidence — `tests/order-review.test.mjs`, `tests/checkout.spec.js`, `tests/checkout.demo.spec.js` and `server/src/demo.integration.mjs`. The browser checks include history, price changes and legacy orders.
 - [ ] F04 Tax — approve applicable rules and rounding, then verify item, supplier and order totals including shipping against agreed examples.
 - [ ] F05 Claims — approve reporting windows and outcomes, enforce deadlines and show customers the next step for replacement or refund recommendations.
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.

@@ -150,13 +150,16 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
   assert.equal(cart.length, 2);
   assert.equal((await Cart.findOne({ owner })).items.length, 2);
   assert.equal((await request('/cart', 200, second.token)).length, 0);
-  const { lines, subtotalPaise } = reviewBasket(cart);
-  const body = { addressId: saved._id, review: lines, subtotalPaise: 1 };
+  const { lines, subtotalPaise, deliveryPaise } = reviewBasket(cart);
+  const body = { addressId: saved._id, review: lines, deliveryPaise, totalPaise: 1, subtotalPaise: 1 };
   const key = randomUUID();
   await t.test('stale prices and foreign addresses leave the basket and orders intact', async () => {
     await request('/orders', 404, second.token, 'POST', body, randomUUID());
     await request('/orders', 409, token, 'POST', { ...body, review: lines.map(line => ({ ...line, unitPricePaise: 1 })) }, key);
-    for (const change of [{ quantity: 99 }, { packLabel: 'Different pack' }, { offerId: ids[1] }]) {
+    for (const fee of [0, 5000, '10000', undefined]) {
+      await request('/orders', 409, token, 'POST', { ...body, deliveryPaise: fee }, randomUUID());
+    }
+    for (const change of [{ supplierId: lines[1].supplierId }, { quantity: 99 }, { packLabel: 'Different pack' }, { offerId: ids[1] }]) {
       const altered = [{ ...lines[0], ...change }, lines[1]];
       await request('/orders', 409, token, 'POST', { ...body, review: altered }, randomUUID());
     }
@@ -171,6 +174,14 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     assert.equal(new Set(stored.splits.map(split => String(split.supplierId))).size, 2);
     assert.ok(stored.splits.every(split => split.status === 'PENDING_PAYMENT'));
     assert.equal(stored.subtotalPaise, subtotalPaise);
+    assert.equal(stored.deliveryPaise, 10000);
+    assert.equal(stored.totalPaise, subtotalPaise + 10000);
+    for (const split of stored.splits) {
+      assert.equal(split.deliveryPaise, 5000);
+      assert.equal(split.totalPaise, split.subtotalPaise + 5000);
+    }
+    const history = await request('/orders', 200, token);
+    assert.equal(history[0].totalPaise, stored.totalPaise);
     assert.equal(stored.address.line2, address.line2);
     assert.equal((await Cart.findOne({ owner })).items.length, 0);
     assert.equal((await request('/orders', 201, token, 'POST', body, key))._id, order._id);

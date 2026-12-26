@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from 'react';
 import OrderActions from './OrderActions';
 import Dialog from './Dialog';
-import { reviewBasket } from '../../../shared/order-review.mjs';
+import { money, OrderPricing, ShipmentPricing } from './ShipmentPricing';
+import { reviewBasket, deliveryPerShipmentPaise } from '../../../shared/order-review.mjs';
 
 const fields = [['name', 'Recipient name'], ['phone', 'Phone'], ['line1', 'Street address'], ['line2', 'Address line 2 (optional)'], ['city', 'City'], ['state', 'State'], ['postalCode', 'PIN code']];
-const money = paise => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
 const formatAddress = address => [address.name, address.line1, address.line2, address.city, address.state, address.postalCode].filter(Boolean).join(', ');
 
 function DeliveryProgress({ splits }) {
@@ -60,7 +61,7 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
       try {
         order = await request('/orders', {
           method: 'POST', headers: { 'Idempotency-Key': key.current },
-          body: JSON.stringify({ addressId: selected, review: review.lines })
+          body: JSON.stringify({ addressId: selected, review: review.lines, deliveryPaise: review.deliveryPaise })
         });
       } catch (err) {
         if (err.status === 409) {
@@ -97,10 +98,10 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
           <div><strong>{item.name}</strong><br />{item.packLabel} · {item.quantity} × {money(Math.round(item.price * 100))}</div>
           <span>{money(item.totalPaise)}</span>
         </div>)}
-        <div className="review-line"><span>Supplier subtotal</span><strong>{money(group.subtotalPaise)}</strong></div>
+        <ShipmentPricing shipment={group} />
       </section>)}
-      <div className="review-line"><strong>Products subtotal</strong><strong>{money(review.subtotalPaise)}</strong></div>
-      <p>Each supplier ships separately. Shipping and taxes are excluded. This order stays unpaid and delivery is pending.</p>
+      <OrderPricing order={review} />
+      <p>Each supplier ships separately. Demo delivery costs {money(deliveryPerShipmentPaise)} per shipment, regardless of pack count. Tax is excluded. This order stays unpaid.</p>
       {blocked && <p role="alert">Review your basket for unavailable items or incorrect quantities before ordering.</p>}
       {!selected && !busy && <p>Select or add a delivery address to continue.</p>}
       {stale && error && <p role="alert">{error}</p>}
@@ -131,9 +132,9 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
           {item.name}{item.packLabel && ` · ${item.packLabel}`} × {item.quantity} — {money(item.totalPaise)}
           {item.batchId && ` · Batch ${item.batchId}`}
         </li>)}</ul>
-        <p>Supplier subtotal: {money(split.subtotalPaise)}</p>
+        <ShipmentPricing shipment={split} />
       </section>)}
-      <strong>Products subtotal: {money(order.subtotalPaise)}</strong>{order.status === 'PENDING_PAYMENT' && <p>Payment pending. Delivery is not confirmed.</p>}
+      <OrderPricing order={order} />{order.status === 'PENDING_PAYMENT' && <p>Payment pending. Delivery is not confirmed.</p>}
       <OrderActions order={order} request={request} refresh={refresh} />
     </article>)}
   </section></Dialog>;
