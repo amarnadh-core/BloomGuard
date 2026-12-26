@@ -4,7 +4,7 @@ import { migrateOffers } from './migrate-offers.js';
 
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, unique: true },
-  category: { type: String, enum: ['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'], required: true },
+  category: { type: String, required: true },
   targetPests: [String], packLabel: String, price: Number, supplier: String,
   freshness: String, tag: String, icon: String, accent: String,
   active: { type: Boolean, default: true },

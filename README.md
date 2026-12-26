@@ -130,6 +130,15 @@ Run `node src/verify-orders.js` from `server/` for the Atlas integration checks.
 
 ## Admin catalogue and inventory
 
+### Register a new product type and photo
+
+1. Go to **Admin → Product catalogue**. Enter a category name such as **Sticky traps** and choose **Register category**. The server assigns a stable code. The original categories continue to work.
+2. Choose **Create product** or **Edit product**. Select the category, enter an output unit and target pests, then choose a JPG or PNG up to 2 MB and describe the photo. Save the product. Edit again to replace or remove the image. A product with linked offers keeps its category.
+3. In **Suppliers**, add a category-specific authorisation, review the supporting file and verify the supplier. Registering a category does not approve any product, advisory rule or supplier.
+4. In **Offers**, create an active offer with eligible stock. The storefront shows the new category once it has a listed product. The same photo appears in the collection and on the product page.
+
+The API re-encodes images before storage, keeps photo bytes separate from private evidence, and serves the public copy only for a currently listed product. Admins can preview draft photos. Replaced images are removed transactionally. See [follow-ups](FOLLOW_UPS.md) for deferred work.
+
 Register the intended admin account through the storefront, then run from `server/`:
 
 ```powershell

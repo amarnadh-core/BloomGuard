@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { categoryList } from './product-library.js';
 import { attachmentInfo, parseFiles, prepareFile, storeFile, removeFile } from './attachments.js';
 
 
@@ -9,7 +10,7 @@ export const Supplier = mongoose.model('Supplier', new mongoose.Schema({
   nameKey: { type: String, required: true, unique: true, immutable: true },
   contactEmail: String, status: { type: String, enum: ['PENDING', 'VERIFIED', 'SUSPENDED'], default: 'PENDING' },
   reviewNote: String, reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date,
-  authorisations: [{ title: String, reference: String, category: { type: String, enum: categories }, expiresAt: Date,
+  authorisations: [{ title: String, reference: String, category: String, expiresAt: Date,
     status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED'], default: 'PENDING' }, reviewNote: String,
     reviewedBy: mongoose.Schema.Types.ObjectId, reviewedAt: Date, attachment: attachmentInfo }]
 }, { timestamps: true, optimisticConcurrency: true }));
@@ -41,8 +42,9 @@ export function installSuppliers(app) {
     const { status, reviewNote, authorisations } = req.body;
     if (!['PENDING', 'VERIFIED', 'SUSPENDED'].includes(status) || typeof reviewNote !== 'string' || !reviewNote.trim() || reviewNote.length > 2000 || !Array.isArray(authorisations) || authorisations.length > 100) throw fail(400, 'Status, review note and authorisation list are required.');
     if (authorisations.some(doc => !doc || typeof doc !== 'object')) throw fail(400, 'Invalid authorisation.');
+    const registered = await categoryList();
     const docs = authorisations.map(doc => {
-      if (!['title', 'reference', 'reviewNote'].every(key => typeof doc[key] === 'string' && doc[key].trim() && doc[key].length <= 500) || !categories.includes(doc.category) || !['PENDING', 'APPROVED', 'REJECTED'].includes(doc.status) || typeof doc.expiresAt !== 'string' || !Number.isFinite(Date.parse(doc.expiresAt))) throw fail(400, 'Each authorisation needs a title, reference, category, expiry, status and review note.');
+      if (!['title', 'reference', 'reviewNote'].every(key => typeof doc[key] === 'string' && doc[key].trim() && doc[key].length <= 500) || typeof doc.category !== 'string' || !Object.hasOwn(registered, doc.category) || !['PENDING', 'APPROVED', 'REJECTED'].includes(doc.status) || typeof doc.expiresAt !== 'string' || !Number.isFinite(Date.parse(doc.expiresAt))) throw fail(400, 'Each authorisation needs a title, reference, category, expiry, status and review note.');
 
       return { title: doc.title.trim(), reference: doc.reference.trim(), category: doc.category, expiresAt: new Date(doc.expiresAt), status: doc.status, reviewNote: doc.reviewNote, reviewedBy: req.auth.sub, reviewedAt: new Date() };
     });

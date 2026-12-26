@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 // Each browser context gets its own fictional supplier offers and basket.
-async function mockShop(page, { changedPrice = false, refreshFailure = false, shortage = false } = {}) {
+async function mockShop(page, { extra = [], changedPrice = false, refreshFailure = false, shortage = false } = {}) {
   const offers = [
     { _id: 'a', supplier: 'Meadow', price: 450, unitsPerPack: 5 },
     { _id: 'b', supplier: 'Canopy', price: 790, unitsPerPack: 10 }
@@ -26,7 +26,7 @@ async function mockShop(page, { changedPrice = false, refreshFailure = false, sh
     if (!url.pathname.startsWith('/api/v1/')) return route.continue();
     const path = url.pathname.slice('/api/v1'.length);
     const send = data => route.fulfill({ json: { data } });
-    if (path === '/products') return send([product]);
+    if (path === '/products') return send([product, ...extra.map(row => ({ ...product, ...row }))]);
     if (path === '/advisory/reference') return send([]);
     if (path === '/auth/login') return send(session);
     if (req.headers().authorization !== 'Bearer ' + session.token) return route.fulfill({ status: 401, json: {} });
@@ -84,6 +84,22 @@ async function mockShop(page, { changedPrice = false, refreshFailure = false, sh
   });
   return submissions;
 }
+
+test('a newly listed category filters the shop and the card displays the product photo', async ({ page }) => {
+  const sharp = require('sharp');
+  const image = await sharp({ create: { width: 40, height: 25, channels: 3, background: 'yellow' } }).png().toBuffer();
+  await mockShop(page, { extra: [{ _id: 'sticky', name: 'Yellow card', category: 'STICKY_TRAPS',
+    categoryName: 'Sticky traps', photo: { id: 'card', alt: 'Yellow card on a stake' } }] });
+  await page.route('**/api/v1/products/sticky/photos/card', route => route.fulfill({ contentType: 'image/png', body: image }));
+  await page.goto('/');
+  const tab = page.getByRole('button', { name: /Sticky traps/ });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: 'View Demo Kit', exact: true })).toHaveCount(0);
+  const photo = page.getByAltText('Yellow card on a stake');
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBe(40);
+});
 
 async function openReview(page) {
   const button = name => page.getByRole('button', { name, exact: true });

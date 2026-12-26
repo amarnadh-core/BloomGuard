@@ -1,21 +1,23 @@
 import { useState } from 'react';
-import { categories, categoryNames, coverage, renewalDays } from '../../../../shared/supplier-review.mjs';
+import { coverage, renewalDays } from '../../../../shared/supplier-review.mjs';
 
 const filters = ['All suppliers', 'Pending review', 'Expiring soon', 'Expired', 'Missing files', 'Suspended'];
-const names = list => list.map(key => categoryNames[key]).join(', ');
+
 const expiry = value => {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
 };
 
-export default function ReviewQueue({ suppliers, busy, onReview }) {
+export default function ReviewQueue({ categoryNames, suppliers, busy, onReview }) {
   const [filter, setFilter] = useState(filters[0]);
   const [query, setQuery] = useState('');
+  const categories = Object.keys(categoryNames);
+  const names = list => list.map(key => categoryNames[key]).join(', ');
   const [category, setCategory] = useState('');
   const now = Date.now();
   const rows = suppliers.map(supplier => {
     const authorisations = supplier.authorisations.filter(doc => !category || doc.category === category);
-    const summary = coverage({ ...supplier, authorisations }, now);
+    const summary = coverage({ ...supplier, authorisations }, now, categories);
     const flags = {
       'All suppliers': true,
       'Pending review': supplier.status === 'PENDING' || summary.pending.length > 0,

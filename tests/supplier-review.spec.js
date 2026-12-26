@@ -9,6 +9,7 @@ test('admin filters renewal queue and sees a missing document before saving', as
     { _id: 'second', name: 'Demo Garden', status: 'SUSPENDED', authorisations: [] }
   ];
   await page.route('**/api/v1/admin/suppliers**', route => route.fulfill({ json: { data } }));
+  await page.route('**/api/v1/admin/categories', route => route.fulfill({ json: { data: { PHEROMONE_TRAP: 'Pheromone traps' } } }));
   await page.goto('/admin/suppliers');
   await page.getByRole('button', { name: 'Expiring soon (1)' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);

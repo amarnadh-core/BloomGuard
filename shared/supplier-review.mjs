@@ -11,11 +11,11 @@ export function currentApproval(doc, now) {
   return doc.status === 'APPROVED' && new Date(doc.expiresAt).getTime() > now;
 }
 
-export function coverage(supplier, now = Date.now()) {
+export function coverage(supplier, now = Date.now(), registered = categories) {
   const documents = supplier.authorisations || [];
   const valid = documents.filter(doc => currentApproval(doc, now));
   const cleared = supplier.status === 'VERIFIED'
-    ? categories.filter(category => valid.some(doc => doc.category === category)) : [];
+    ? registered.filter(category => valid.some(doc => doc.category === category)) : [];
   const expiring = cleared.filter(category => !valid.some(doc => doc.category === category &&
     Date.parse(doc.expiresAt) > now + renewalDays * 86400000));
   const missing = documents.filter(doc => doc.status !== 'REJECTED' && !doc.attachment?.id);

@@ -36,6 +36,13 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       if (mongoose.connection.name !== database) return;
       const ids = await User.find({ email: { $in: emails } }).distinct('_id');
       const owner = { $in: ids };
+      const categories = await mongoose.models.ProductCategory.find({ createdBy: owner }).distinct('_id');
+      const products = await mongoose.models.Product.find({ category: { $in: categories }, name: credentials[2].email }).select('photo');
+      const photoIds = products.flatMap(p => p.photo?.id ? [p.photo.id] : []);
+      await mongoose.models.ProductPhoto.deleteMany({ _id: { $in: photoIds } });
+      await Offer.deleteMany({ product: { $in: products.map(p => p._id) } });
+      await mongoose.models.Product.deleteMany({ _id: { $in: products.map(p => p._id) } });
+      await mongoose.models.ProductCategory.deleteMany({ createdBy: owner });
       await mongoose.models.Attachment.deleteMany({ actor: owner });
       await mongoose.models.AuditLog.deleteMany({ actor: owner });
       await mongoose.models.Supplier.deleteMany({ reviewedBy: owner, name: credentials[2].email });
@@ -195,7 +202,7 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
     assert.deepEqual(await stock(), initial);
   });
 
-  await t.test('private supplier documents and quality evidence', async () => {
+  await t.test('private supplier documents and quality evidence', async reviewTest => {
     const admin = await request('/auth/register', 201, null, 'POST', credentials[2]);
     await User.updateOne({ _id: admin.user.id }, { $set: { role: 'ADMIN' } });
     const supplier = await request('/admin/suppliers', 201, admin.token, 'POST', { name: credentials[2].email });
@@ -238,6 +245,49 @@ test('BloomGuard demo customer and unpaid checkout', async t => {
       ...review, version: retained.__v, authorisations: [{ ...doc, _id: original._id }]
     });
     await download(original.attachment.id, admin.token, 404);
+
+    await reviewTest.test('custom category, supplier eligibility and public product photo lifecycle', async () => {
+      const name = 'Sticky traps ' + randomUUID().slice(0, 8);
+      const resource = '/admin/categories';
+      await request(resource, 403, token, 'POST', { name });
+      const { code } = await request(resource, 201, admin.token, 'POST', { name });
+      await request(resource, 409, admin.token, 'POST', { name: name.toUpperCase() });
+      const registry = await request(resource, 200, admin.token);
+      assert.equal(registry[code], name);
+      const sharp = (await import('sharp')).default;
+      const bytes = await sharp({ create: { width: 12, height: 8, channels: 3, background: 'yellow' } }).png().toBuffer();
+      const photo = { name: 'trap.png', type: 'image/png', base64: bytes.toString('base64') };
+      const input = { name: credentials[2].email, category: code, active: true, outputUnit: 'traps',
+        targetPests: ['Fixture'], photoAlt: 'Yellow sticky trap' };
+      await request('/admin/products', 400, admin.token, 'POST', { ...input, photo: upload });
+      await request('/admin/products', 400, admin.token, 'POST', { ...input, category: 'NOT_REGISTERED' });
+      const product = await request('/admin/products', 201, admin.token, 'POST', { ...input, photo });
+      const edit = '/admin/products/' + product._id;
+      const url = base + '/products/' + product._id + '/photos/';
+      assert.ok(product.photo.id);
+      assert.equal((await fetch(url + product.photo.id)).status, 404);
+      await Offer.create({ product: product._id, supplier: supplier._id, price: 150, packLabel: 'Demo pack',
+        unitsPerPack: 1, active: true, batches: [{ batchId: 'PHOTO', quantityAvailable: 5, expiresAt: new Date('2034-01-01') }] });
+      const current = (await request('/admin/suppliers', 200, admin.token)).find(row => row._id === supplier._id);
+      await request(path, 200, admin.token, 'PUT', { ...review, version: current.__v, status: 'VERIFIED',
+        authorisations: [{ ...doc, category: code, status: 'APPROVED', upload }] });
+      const catalogue = await request('/products?category=' + code, 200, null);
+      assert.equal(catalogue[0].categoryName, name);
+      assert.equal(catalogue[0].photo.alt, input.photoAlt);
+      const image = await fetch(url + product.photo.id);
+      assert.equal(image.status, 200);
+      assert.equal(image.headers.get('content-type'), 'image/png');
+      await image.arrayBuffer();
+      const revised = await request(edit, 200, admin.token, 'PUT', { ...input, version: product.__v, photoAlt: 'Revised description' });
+      assert.equal(revised.photo.id, product.photo.id);
+      assert.equal(revised.photo.alt, 'Revised description');
+      const replacement = await request(edit, 200, admin.token, 'PUT', { ...input, version: revised.__v, photo });
+      assert.notEqual(product.photo.id, replacement.photo.id);
+      assert.equal((await fetch(url + product.photo.id)).status, 404);
+      const removed = await request(edit, 200, admin.token, 'PUT', { ...input, version: replacement.__v, removePhoto: true });
+      assert.ok(!removed.photo);
+      assert.equal((await fetch(url + replacement.photo.id)).status, 404);
+    });
     const itemId = new mongoose.Types.ObjectId();
     const order = await Order.collection.insertOne({
       owner: new mongoose.Types.ObjectId(created.user.id), checkoutKey: randomUUID(),

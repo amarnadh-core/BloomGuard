@@ -35,7 +35,8 @@ app.use('/api/v1', async (_req, res, next) => {
 });
 const json = express.json({ limit: '1mb' });
 app.use((req, res, next) => {
-  const fileForm = (req.method === 'PUT' && /^\/api\/v1\/admin\/suppliers\/[^/]+\/?$/i.test(req.path)) ||
+  const fileForm = (['POST', 'PUT'].includes(req.method) && /^\/api\/v1\/admin\/products(?:\/[^/]+)?\/?$/i.test(req.path)) ||
+    (req.method === 'PUT' && /^\/api\/v1\/admin\/suppliers\/[^/]+\/?$/i.test(req.path)) ||
     (req.method === 'POST' && /^\/api\/v1\/orders\/[^/]+\/incidents\/?$/i.test(req.path));
   if (fileForm) return next();
   json(req, res, next);
@@ -48,7 +49,8 @@ app.use('/api/v1/auth', (_req, res, next) => {
 const productSchema = new mongoose.Schema({
   outputUnit: { type: String, default: '' },
   supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier' },
-  name: { type: String, required: true }, category: { type: String, enum: ['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'], required: true },
+  name: { type: String, required: true }, category: { type: String, required: true },
+  photo: new mongoose.Schema({ id: mongoose.Schema.Types.ObjectId, alt: String }, { _id: false, id: false }),
   targetPests: [String], packLabel: String, price: Number, supplier: String, minShelfLifeDays: { type: Number, default: 0 }, active: { type: Boolean, default: true },
   batches: [{ batchId: String, expiresAt: Date, quantityAvailable: Number }]
 }, { timestamps: true, optimisticConcurrency: true });

@@ -1,16 +1,17 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { filterCatalogue, parseFilters } from '../../../shared/catalogue.mjs';
-import Botanical from './Botanical';
+import ProductImage from './ProductImage';
+import { categoryNames } from '../../../shared/supplier-review.mjs';
 import { Arrow, LeafMark } from './Brand';
 const blank = { q: '', category: '', supplier: '', pest: '', minPrice: '', maxPrice: '', inStock: 'false', sort: 'name' };
-const categories = [['', 'All essentials'], ['PREDATOR_MITE', 'Predator mites'], ['TRICHOGRAMMA_CARD', 'Trichogramma cards'], ['PHEROMONE_TRAP', 'Pheromone traps']];
+
 function ProductCard({ product, onAdd }) {
   const [selected, setSelected] = useState('');
   const offer = product.offers.find(item => item._id === selected) || product.offers[0];
-  const label = categories.find(([id]) => id === product.category)?.[1] || product.category;
+  const label = product.categoryName || categoryNames[product.category] || product.category;
   return <article className="product-card">
-    <a className={`product-art ${product.category.toLowerCase()}`} href={`/products/${product._id}`} aria-label={`View ${product.name}`}><span className="product-category">{label}</span><Botanical compact category={product.category} /><span className="art-index">BIOLOGICAL ESSENTIALS</span><span className="art-link" aria-hidden="true">↗</span></a>
+    <a className={`product-art ${product.category.toLowerCase()}`} href={`/products/${product._id}`} aria-label={`View ${product.name}`}><span className="product-category">{label}</span><ProductImage product={product} /><span className="art-index">BIOLOGICAL ESSENTIALS</span><span className="art-link" aria-hidden="true">↗</span></a>
     <div className="product-copy"><div className="product-meta"><span className={`availability ${offer.availablePacks < offer.minOrderQuantity ? 'unavailable' : ''}`}><span className="status-dot" />{offer.availablePacks < offer.minOrderQuantity ? 'Out of stock' : 'In stock'}</span><span>{product.offers.length} offer{product.offers.length === 1 ? '' : 's'}</span></div><h3><a href={`/products/${product._id}`}>{product.name}</a></h3><p className="product-target">For {product.targetPests.join(' · ') || 'details, see product specifications'}</p>
       <label className="offer-selector">Supplier offer <select value={offer._id} onChange={e => setSelected(e.target.value)}>{product.offers.map(item => <option key={item._id} value={item._id}>{item.supplier} · ₹{item.price} · {item.packLabel}</option>)}</select></label>
       <div className="pack-facts"><span>{offer.unitsPerPack} {product.outputUnit} / pack</span><span>Min. {offer.minOrderQuantity} pack{offer.minOrderQuantity === 1 ? '' : 's'}</span></div>
@@ -20,10 +21,15 @@ function ProductCard({ product, onAdd }) {
   </article>;
 }
 export default function Catalogue({ products, loading, error, onRetry, onAdd }) {
+  const categories = useMemo(() => {
+    const names = new Map(Object.entries(categoryNames));
+    for (const product of products) names.set(product.category, product.categoryName || names.get(product.category) || product.category);
+    return [['', 'All essentials'], ...names];
+  }, [products]);
   const [filters, setFilters] = useState(blank), [filtersOpen, setFiltersOpen] = useState(false);
   const suppliers = useMemo(() => [...new Map(products.flatMap(p => p.offers.map(o => [o.supplierId, o.supplier]))).entries()].sort((a, b) => a[1].localeCompare(b[1])), [products]);
   const pests = useMemo(() => [...new Set(products.flatMap(p => p.targetPests))].sort(), [products]);
-  const results = useMemo(() => { try { return { data: filterCatalogue(products, parseFilters(filters)), error: '' }; } catch (err) { return { data: [], error: err.message }; } }, [products, filters]);
+  const results = useMemo(() => { try { return { data: filterCatalogue(products, parseFilters(filters, categories.map(([key]) => key))), error: '' }; } catch (err) { return { data: [], error: err.message }; } }, [products, filters, categories]);
   const change = (key, value) => setFilters(current => ({ ...current, [key]: value }));
   const activeFilters = ['supplier', 'pest', 'minPrice', 'maxPrice'].filter(key => filters[key]).length + (filters.inStock === 'true' ? 1 : 0);
   return <section id="shop" className="shop-section" data-reveal>

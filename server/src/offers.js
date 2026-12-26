@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { categoryList, sendPhoto } from './product-library.js';
 import { Supplier, eligible } from './suppliers.js';
 import { parseFilters, filterCatalogue } from '../../shared/catalogue.mjs';
 
@@ -31,21 +32,30 @@ export async function resolveOffer(id, session) {
 export function publicOffer(offer, supplier) {
   return { _id: offer._id, supplierId: supplier._id, supplier: supplier.name, price: offer.price, packLabel: offer.packLabel, unitsPerPack: offer.unitsPerPack, minOrderQuantity: offer.minOrderQuantity, minShelfLifeDays: offer.minShelfLifeDays, availablePacks: availablePacks(offer), batches: offer.batches };
 }
-export async function catalogue(productId) {
+export async function catalogue(productId, registry) {
   const query = { active: true }; if (productId) query._id = productId;
-  const products = await mongoose.model('Product').find(query).select('name category targetPests outputUnit active').lean();
+  const products = await mongoose.model('Product').find(query).select('name category photo targetPests outputUnit active').lean();
+  const names = registry || await categoryList();
   const offers = await Offer.find({ active: true, product: { $in: products.map(p => p._id) } }).lean();
   const suppliers = await Supplier.find({ _id: { $in: offers.map(o => o.supplier) } }).lean();
-  return products.map(product => ({ ...product, offers: offers.filter(offer => String(offer.product) === String(product._id)).flatMap(offer => {
+  return products.map(product => ({ ...product, categoryName: names[product.category], offers: offers.filter(offer => String(offer.product) === String(product._id)).flatMap(offer => {
     const supplier = suppliers.find(s => String(s._id) === String(offer.supplier));
     return isEligibleOffer(offer, product, supplier) ? [publicOffer(offer, supplier)] : [];
   }).sort((a, b) => a.price - b.price) })).filter(product => product.offers.length);
 }
 export function installOfferCatalogue(app) {
+
+  app.get('/api/v1/products/:id/photos/:photo', route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id) || !mongoose.isObjectIdOrHexString(req.params.photo)) return res.sendStatus(404);
+    const [product] = await catalogue(req.params.id);
+    if (!product || String(product.photo?.id) !== req.params.photo) return res.sendStatus(404);
+    await sendPhoto(res, req.params.photo);
+  }));
   app.get('/api/v1/products', route(async (req, res) => {
     if (mongoose.connection.readyState !== 1) throw fail(503, 'Catalogue temporarily unavailable.');
-    const filters = parseFilters(req.query);
-    const data = filterCatalogue(await catalogue(), filters);
+    const registry = await categoryList();
+    const filters = parseFilters(req.query, Object.keys(registry));
+    const data = filterCatalogue(await catalogue(null, registry), filters);
     res.json({ data, total: data.length, source: 'mongodb' });
   }));
   app.get('/api/v1/products/:id', route(async (req, res) => {

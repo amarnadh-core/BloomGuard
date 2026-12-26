@@ -1,19 +1,39 @@
 'use client';
+import ProductPhoto from './ProductPhoto';
+import { encodeFile } from '../components/Attachment';
+import { categoryNames } from '../../../shared/supplier-review.mjs';
 import { useEffect, useState } from 'react';
 const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const empty = { name: '', category: 'PHEROMONE_TRAP', targetPests: [], outputUnit: '', active: false };
 export default function Admin() {
+  const [registry, setRegistry] = useState(categoryNames);
+  const [notice, setNotice] = useState('');
   const [products, setProducts] = useState([]), [audit, setAudit] = useState([]), [editing, setEditing] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(true);
   async function request(path, options = {}) {
     const response = await fetch(`${api}/api/v1/admin${path}`, { ...options, headers: { Authorization: `Bearer ${localStorage.getItem('nectar-token')}`, 'Content-Type': 'application/json' } });
     const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Request failed.'); return payload.data;
   }
-  async function load() { const [p, a] = await Promise.all([request('/products'), request('/audit')]); setProducts(p); setAudit(a); }
+  async function load() { const [p, a, names] = await Promise.all([request('/products'), request('/audit'), request('/categories')]); setRegistry(names); setProducts(p); setAudit(a); }
   async function run(fn) { setBusy(true); setError(''); try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); } }
   useEffect(() => { run(load); }, []);
+  function addCategory(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = new FormData(form).get('name');
+    run(async () => {
+      const saved = await request('/categories', { method: 'POST', body: JSON.stringify({ name }) });
+      setRegistry(previous => ({ ...previous, [saved.code]: saved.name }));
+
+      setNotice(`${saved.name} registered. Approve this category in Suppliers before publishing an offer.`);
+      form.reset();
+    });
+  }
   async function save(event) {
     event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
     await run(async () => {
+      if (data.removePhoto === 'on') delete data.photo;
+      else data.photo = await encodeFile(data.photo);
+      data.removePhoto = data.removePhoto === 'on';
       await request(`/products${editing._id ? '/' + editing._id : ''}`, { method: editing._id ? 'PUT' : 'POST', body: JSON.stringify({ ...data, targetPests: data.targetPests.split(',').map(p => p.trim()).filter(Boolean), active: data.active === 'on', version: editing.__v }) });
       setEditing(null); await load();
     });
@@ -28,16 +48,23 @@ export default function Admin() {
     </dl>}
     <p>Manage product names, categories and target pests here. Active products need an eligible <a href="/admin/offers">supplier offer</a> to appear in the store.</p>
     {error && <p role="alert">{error}</p>}{busy && <p>Please wait…</p>}
-    <button disabled={busy} onClick={() => setEditing({ ...empty })}>Create product</button> <button disabled={busy} onClick={() => run(async () => { await load(); setEditing(null); })}>Reload</button>
+    <form className="category-create" onSubmit={addCategory}>
+      <label>New product category <input name="name" required minLength={2} maxLength={64} placeholder="e.g. Sticky traps" /></label>
+      <button disabled={busy}>Register category</button>
+      <small>Categories are shared with supplier approvals. Check the spelling before saving.</small>
+    </form>
+    {notice && <p role="status">{notice}</p>}
+    <button disabled={busy} onClick={() => setEditing({ ...empty, targetPests: [] })}>Create product</button> <button disabled={busy} onClick={() => run(async () => { await load(); setEditing(null); })}>Reload</button>
     {editing && <form key={editing._id || 'new'} onSubmit={save} style={{ display: 'grid', gap: 16, padding: 24 }}>
       <label>Product name <input name="name" required maxLength={200} defaultValue={editing.name} /></label>
-      <label>Category <select name="category" defaultValue={editing.category}>{['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'].map(c => <option key={c}>{c}</option>)}</select></label>
-      <label>Biological output unit (e.g. mites, cards or traps) <input name="outputUnit" maxLength={100} defaultValue={editing.outputUnit || ''} /></label>
-      <label>Target pests (comma separated) <input name="targetPests" defaultValue={editing.targetPests.join(', ')} /></label>
+      <label>Category <select name="category" defaultValue={editing.category}>{Object.entries(registry).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
+      <label>Output unit (e.g. mites, cards or traps) <input name="outputUnit" maxLength={100} defaultValue={editing.outputUnit || ''} /></label>
+      <label>Target pests (comma separated) <input name="targetPests" defaultValue={(editing.targetPests || []).join(', ')} /></label>
       <label><input name="active" type="checkbox" defaultChecked={editing.active} /> Active product</label>
+      <ProductPhoto product={editing} disabled={busy} />
       <button disabled={busy}>Save product</button><button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
     </form>}
-    {products.map(product => <article key={product._id} style={{ padding: 18, borderBottom: '1px solid #ccc' }}><h2>{product.name}</h2><p>{product.category} · {product.outputUnit || 'Output unit not set'} · {product.active ? 'Active' : 'Inactive'}</p><button disabled={busy} onClick={() => setEditing(product)}>Edit product</button></article>)}
+    {products.map(product => <article key={product._id} style={{ padding: 18, borderBottom: '1px solid #ccc' }}><h2>{product.name}</h2><p>{registry[product.category] || product.category} · {product.outputUnit || 'Output unit not set'} · {product.active ? 'Active' : 'Inactive'}</p><button disabled={busy} onClick={() => setEditing(product)}>Edit product</button>{product.photo?.id && <small> · Photo attached</small>}</article>)}
     <h2>Latest audit entries</h2>{audit.map(entry => <details key={entry._id}><summary>{entry.createdAt} · {entry.action} · actor {entry.actor}</summary><pre style={{ overflow: 'auto' }}>{JSON.stringify({ before: entry.before, after: entry.after }, null, 2)}</pre></details>)}
   </main>;
 }

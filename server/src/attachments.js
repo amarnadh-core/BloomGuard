@@ -18,7 +18,7 @@ export const attachmentInfo = new mongoose.Schema({
   id: mongoose.Schema.Types.ObjectId, name: String, type: String, size: Number, sha256: String
 }, { _id: false, id: false });
 
-// Only the two authenticated write routes receive the larger JSON allowance.
+// Only authenticated file forms receive the larger JSON allowance.
 export const parseFiles = express.json({ limit: '3mb', inflate: false });
 
 async function checkPdf(bytes) {
@@ -38,7 +38,7 @@ async function checkPdf(bytes) {
   }
 }
 
-export async function prepareFile(upload) {
+export async function prepareFile(upload, productPhoto = false) {
   if (upload === undefined || upload === null) return null;
   const { name, type, base64 } = upload;
   if (typeof name !== 'string' || !name.trim() || name.length > 150 || /[\\/\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name) ||
@@ -62,7 +62,9 @@ export async function prepareFile(upload) {
         throw invalid('Choose a single JPEG or PNG image matching the file type.');
       }
       // Decode and re-encode photos to discard location tags and trailing content.
-      bytes = await image.rotate().toBuffer();
+      image.rotate();
+      if (productPhoto) image.resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true });
+      bytes = await image.toBuffer();
     }
   } catch (error) {
     if (error.status === 400) throw error;

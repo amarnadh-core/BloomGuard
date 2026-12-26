@@ -1,23 +1,29 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { FilePicker, DownloadFile, encodeFile } from '../../components/Attachment';
-import { categories, categoryNames, currentApproval, needsUpload } from '../../../../shared/supplier-review.mjs';
+import { categories as defaults, categoryNames as builtins, currentApproval, needsUpload } from '../../../../shared/supplier-review.mjs';
 import ReviewQueue from './ReviewQueue';
 function expiryForSave(doc, prior) {
   return prior?.expiresAt?.slice(0, 10) === doc.expiresAt ? prior.expiresAt : `${doc.expiresAt}T23:59:59.999Z`;
 }
-const blankDoc = () => ({ title: '', reference: '', category: categories[0], status: 'PENDING', expiresAt: '', reviewNote: '' });
+const blankDoc = () => ({ title: '', reference: '', category: defaults[0], status: 'PENDING', expiresAt: '', reviewNote: '' });
 export default function Suppliers() {
+  const [categoryNames, setCategoryNames] = useState(builtins);
+  const categories = Object.keys(categoryNames);
   const [suppliers, setSuppliers] = useState([]), [edit, setEdit] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(true);
   const [success, setSuccess] = useState('');
   const reviewForm = useRef(null);
   useEffect(() => { if (edit) reviewForm.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [edit?._id]);
-  async function request(path = '', options = {}) {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/v1/admin/suppliers${path}`, { ...options, headers: { Authorization: `Bearer ${localStorage.getItem('nectar-token')}`, 'Content-Type': 'application/json' } });
+  async function request(path = '', options = {}, resource = 'suppliers') {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/v1/admin/${resource}${path}`, { ...options, headers: { Authorization: `Bearer ${localStorage.getItem('nectar-token')}`, 'Content-Type': 'application/json' } });
     const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Request failed'); return payload.data;
   }
   async function run(fn) { setBusy(true); setError(''); setSuccess(''); try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); } }
-  async function load() { setSuppliers(await request()); }
+  async function load() {
+    const [suppliers, registry] = await Promise.all([request(), request('', {}, 'categories')]);
+    setSuppliers(suppliers);
+    setCategoryNames(registry);
+  }
   useEffect(() => { run(load); }, []);
   async function create(event) {
     event.preventDefault(); const form = event.currentTarget, data = Object.fromEntries(new FormData(form));
@@ -31,7 +37,7 @@ export default function Suppliers() {
     {success && <p role="status">{success}</p>}
     <form onSubmit={create}><h2>Create supplier</h2><label>Name <input name="name" maxLength={200} required /></label> <label>Contact email {/* Temp Mail extensions may decorate email inputs before hydration. */}<input suppressHydrationWarning type="email" name="contactEmail" maxLength={254} /></label> <button disabled={busy}>Create pending supplier</button></form>
     <button disabled={busy} onClick={() => run(async () => { await load(); setEdit(null); })}>Reload</button>
-    <ReviewQueue suppliers={suppliers} busy={busy} onReview={setEdit} />
+    <ReviewQueue categoryNames={categoryNames} suppliers={suppliers} busy={busy} onReview={setEdit} />
     {edit && <form ref={reviewForm} onSubmit={event => { event.preventDefault(); run(async () => {
       const saved = suppliers.find(supplier => supplier._id === edit._id);
       const previous = new Map(saved?.authorisations.map(doc => [doc._id, doc]));

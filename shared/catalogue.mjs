@@ -1,6 +1,6 @@
 const sorts = ['name', 'price-asc', 'price-desc'];
-const categories = ['PREDATOR_MITE', 'TRICHOGRAMMA_CARD', 'PHEROMONE_TRAP'];
-export function parseFilters(query = {}) {
+import { categories } from './supplier-review.mjs';
+export function parseFilters(query = {}, registered = categories) {
   const value = key => {
     const text = query[key] ?? '';
     if (typeof text !== 'string' || text.length > 200) throw Object.assign(new Error(`Invalid ${key} filter.`), { status: 400 });
@@ -8,7 +8,7 @@ export function parseFilters(query = {}) {
   };
   const q = value('q'), category = value('category'), supplier = value('supplier'), pest = value('pest');
   const sort = value('sort') || 'name', stock = value('inStock');
-  if (category && !categories.includes(category)) throw Object.assign(new Error('Invalid category.'), { status: 400 });
+  if (category && !registered.includes(category)) throw Object.assign(new Error('Invalid category.'), { status: 400 });
   if (!sorts.includes(sort) || (stock && !['true', 'false'].includes(stock))) throw Object.assign(new Error('Invalid sort or availability filter.'), { status: 400 });
   const min = value('minPrice'), max = value('maxPrice');
   const minPrice = min === '' ? null : Number(min), maxPrice = max === '' ? null : Number(max);
@@ -20,7 +20,7 @@ export function filterCatalogue(products, filters) {
   const result = products.flatMap(product => {
     if (filters.category && product.category !== filters.category) return [];
     if (filters.pest && !(product.targetPests || []).some(pest => pest.toLowerCase() === filters.pest.toLowerCase())) return [];
-    const productMatch = [product.name, ...(product.targetPests || [])].join(' ').toLowerCase().includes(needle);
+    const productMatch = [product.name, product.categoryName, ...(product.targetPests || [])].join(' ').toLowerCase().includes(needle);
     const offers = product.offers.filter(offer => (!filters.supplier || String(offer.supplierId) === filters.supplier)
       && (filters.minPrice === null || offer.price >= filters.minPrice)
       && (filters.maxPrice === null || offer.price <= filters.maxPrice)

@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**Demo essentials first.** Run a signed-in walkthrough of the deployed storefront and admin panel after the next release. Fix blockers before adding more scenarios. Keep production sign-offs under F06, F07, E02 and E03 for the launch phase. Payment stays on hold.
+**Catalogue essentials first.** Register a category, create a product with a photo, authorise the supplier for that category and publish an eligible offer. Keep [special cases](FOLLOW_UPS.md) separate. The next release includes a signed-in walkthrough after deployment. Keep payment on hold.
 
 ## Implemented workflows
 
@@ -54,6 +54,11 @@ The evidence column identifies where to check the implementation. Existing verif
 
 Production follow-up for F03–F05 includes delivery-partner rates, approved tax treatment, and final claim rules and outcomes.
 
+### Catalogue expansion
+
+- [x] A06 Register product categories in admin and use them for supplier approvals, supplier review, storefront search and filtering. Evidence — `tests/product-library.spec.js`, `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
+- [x] A07 Upload, describe, replace and remove a product photo. Display it on the product card and detail page, with a fallback for products without photos. Evidence — `tests/product-library.spec.js`, `tests/checkout.spec.js` and `server/src/demo.integration.mjs`.
+
 ## Open work
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
   - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
@@ -84,3 +89,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v1 · delivery walkthrough | F01 and F02 passed with isolated fixtures, concurrent retries and two browser sizes | 16/23 (69.6%) | 16/26 (61.5%) | P01–P03 |
 | v1 · shipping | F03 accepted for demo, partner pricing deferred | 17/23 (73.9%) | 17/26 (65.4%) | P01–P03 |
 | v1 · demo tax and claims | F04 and F05 passed for demo use | 19/23 (82.6%) | 19/26 (73.1%) | P01–P03 |
+| v2 · 2026-12-26 | Owner added A06 and A07 to the baseline. Both passed locally. Additional scenarios tracked separately. | 21/25 (84.0%) | 21/28 (75.0%) | P01–P03 |
