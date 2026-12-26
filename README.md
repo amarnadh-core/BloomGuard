@@ -58,6 +58,10 @@ address and basket persistence, rejected checkout, and a two-supplier unpaid ord
 It verifies cleanup using only the generated customer identities. A forced interruption
 can leave test rows behind. Keep this command separate from the mocked browser suite.
 
+### Backup and recovery rehearsal
+
+See the [isolated recovery runbook](RECOVERY.md) for prerequisites, test results and remaining production checks. Run `npm run rehearse:recovery` after installing the local tools. The rehearsal creates and removes two temporary MongoDB environments with fictional data and keeps payment on hold.
+
 ### Local development
 
 Run `npm install`. For a new installation, copy `server/.env.example` to `server/.env`. Set `MONGODB_URI` for your database or leave it empty for in-memory authentication.

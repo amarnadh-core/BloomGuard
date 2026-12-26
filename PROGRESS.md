@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**Next essential task — E03 production readiness.** Start with a backup and recovery rehearsal in an isolated environment. F06 still requires category-specific sign-off. Keep payment on hold.
+**E03 production readiness.** The [isolated backup and restore](RECOVERY.md) passed. Next, review access and secrets, then verify alert delivery and rehearse rollback. Keep payment on hold. F06 still needs category-specific sign-off. Keep [special cases](FOLLOW_UPS.md) separate.
 
 ## Implemented workflows
 
@@ -71,6 +71,11 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
 - [ ] F06 Supplier compliance — obtain category-specific legal sign-off, enforce required document types and test missing and expired documents.
   - Demo update — admin review queue with supplier and reference search, category coverage, missing evidence, expiry alerts and supporting-file checks. Existing approvals are preserved until renewal. Evidence — `tests/supplier-review.test.mjs`, `tests/supplier-review.spec.js`, `server/src/demo.integration.mjs`. Legal sign-off and approved document types remain open.
 - [ ] E03 Production readiness — record access and secret reviews, recovery from backup, alert delivery, rollback rehearsal and signed-in smoke checks for both deployments.
+  - [x] Local recovery rehearsal — two runs passed. [Runbook and evidence](RECOVERY.md). The second restore matched 14 collections, 21 documents and 27 indexes. Signed-in API checks passed in 2.47 seconds from recovery start. Damaged archive rejected. No gateway or production data used.
+  - [ ] Confirm the managed backup policy, restore an authorised snapshot into an isolated recovery environment and check recovery time and data loss against agreed targets.
+  - [ ] Record access and secret reviews for the database, GitHub and both deployments.
+  - [ ] Confirm a test alert reaches the designated responder.
+  - [ ] Rehearse rollback and record signed-in checks against both deployments.
 
 ## Payment on hold
 
@@ -98,3 +103,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v2 · 2026-12-26 | Owner added A06 and A07 to the baseline. Both passed locally. Additional scenarios tracked separately. | 21/25 (84.0%) | 21/28 (75.0%) | P01–P03 |
 | v2 · 2026-12-26 | F07 replacement, retirement and audit walkthrough passed. E02 started. | 22/25 (88.0%) | 22/28 (78.6%) | P01–P03 |
 | v2 · 2026-12-26 | E02 required check enforced on main. GitHub blocked PR #1. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |
+| v2 · 2026-12-26 | E03 isolated backup and recovery passed. Production evidence still open. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |
