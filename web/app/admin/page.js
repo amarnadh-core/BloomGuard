@@ -1,6 +1,6 @@
 'use client';
 import CategoryActions from './CategoryActions';
-import ProductPhoto from './ProductPhoto';
+import ProductPhoto, { gallery } from './ProductPhoto';
 import { encodeFile } from '../components/Attachment';
 import { categoryNames } from '../../../shared/supplier-review.mjs';
 import { useEffect, useState } from 'react';
@@ -48,9 +48,10 @@ export default function Admin() {
   async function save(event) {
     event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
     await run(async () => {
-      if (data.removePhoto === 'on') delete data.photo;
-      else data.photo = await encodeFile(data.photo);
-      data.removePhoto = data.removePhoto === 'on';
+      data.photos = await Promise.all(gallery(editing).map(async ({ id, alt, file }) =>
+        id ? { id, alt } : { alt, upload: await encodeFile(file) }));
+
+
       await request(`/products${editing._id ? '/' + editing._id : ''}`, { method: editing._id ? 'PUT' : 'POST', body: JSON.stringify({ ...data, targetPests: data.targetPests.split(',').map(p => p.trim()).filter(Boolean), active: data.active === 'on', version: editing.__v }) });
       setEditing(null); await load();
     });
@@ -98,10 +99,10 @@ export default function Admin() {
       <label>Output unit (e.g. mites, cards or traps) <input name="outputUnit" maxLength={100} defaultValue={editing.outputUnit || ''} /></label>
       <label>Target pests (comma separated) <input name="targetPests" defaultValue={(editing.targetPests || []).join(', ')} /></label>
       <label><input name="active" type="checkbox" defaultChecked={editing.active} /> Active product</label>
-      <ProductPhoto product={editing} disabled={busy} />
+      <ProductPhoto product={editing} disabled={busy} onChange={photos => setEditing(current => ({ ...current, photos }))} />
       <button disabled={busy}>Save product</button><button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
     </form>}
-    {products.map(product => <article key={product._id} style={{ padding: 18, borderBottom: '1px solid #ccc' }}><h2>{product.name}</h2><p>{registry[product.category] || product.category} · {product.outputUnit || 'Output unit not set'} · {product.active ? 'Active' : 'Inactive'}</p><button disabled={busy} onClick={() => setEditing(product)}>Edit product</button>{product.photo?.id && <small> · Photo attached</small>}</article>)}
+    {products.map(product => <article key={product._id} style={{ padding: 18, borderBottom: '1px solid #ccc' }}><h2>{product.name}</h2><p>{registry[product.category] || product.category} · {product.outputUnit || 'Output unit not set'} · {product.active ? 'Active' : 'Inactive'}</p><button disabled={busy} onClick={() => setEditing(product)}>Edit product</button>{product.photo?.id && <small> · {gallery(product).length} {gallery(product).length === 1 ? 'photo' : 'photos'}</small>}</article>)}
     <h2>Latest audit entries</h2>{audit.map(entry => <details key={entry._id}><summary>{entry.createdAt} · {entry.action} · actor {entry.actor}</summary><pre style={{ overflow: 'auto' }}>{JSON.stringify({ before: entry.before, after: entry.after }, null, 2)}</pre></details>)}
   </main>;
 }

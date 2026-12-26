@@ -34,7 +34,7 @@ export function publicOffer(offer, supplier) {
 }
 export async function catalogue(productId, registry) {
   const query = { active: true }; if (productId) query._id = productId;
-  const products = await mongoose.model('Product').find(query).select('name category photo targetPests outputUnit active').lean();
+  const products = await mongoose.model('Product').find(query).select('name category photo additionalPhotos targetPests outputUnit active').lean();
   const names = registry || await categoryList();
   const offers = await Offer.find({ active: true, product: { $in: products.map(p => p._id) } }).lean();
   const suppliers = await Supplier.find({ _id: { $in: offers.map(o => o.supplier) } }).lean();
@@ -48,7 +48,7 @@ export function installOfferCatalogue(app) {
   app.get('/api/v1/products/:id/photos/:photo', route(async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(req.params.id) || !mongoose.isObjectIdOrHexString(req.params.photo)) return res.sendStatus(404);
     const [product] = await catalogue(req.params.id);
-    if (!product || String(product.photo?.id) !== req.params.photo) return res.sendStatus(404);
+    if (!product || ![product.photo, ...(product.additionalPhotos || [])].some(row => String(row?.id) === req.params.photo)) return res.sendStatus(404);
     await sendPhoto(res, req.params.photo);
   }));
   app.get('/api/v1/products', route(async (req, res) => {
