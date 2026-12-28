@@ -123,11 +123,13 @@ Development uses `web/.next-dev`; production builds use `web/.next`. Restart the
 
 ## Delivery and orders
 
+See [Razorpay test configuration](PAYMENTS.md) for the checkout switch, backend secrets, event delivery and refunds.
+
 After signing in, use **My orders / Addresses** to create, edit or remove delivery addresses and view saved orders. Use **Continue to checkout** in the basket, select a saved address, then **Create unpaid order**.
 
 Orders snapshot the delivery address, selected offer ID, canonical product ID, pack conversion and current offer price (integer paise), group items by supplier ID, and start in `PENDING_PAYMENT`. Creating the order and clearing the cart happen in one MongoDB transaction. An owner-scoped idempotency key protects checkout retries. Address and order access is restricted to the authenticated owner. The history shows the latest 100 orders and each supplier's items and subtotal. Existing historical snapshots are not rewritten by offer migration or price edits.
 
-Checkout rejects unavailable products/offers and insufficient unexpired offer stock, including the offer's `minShelfLifeDays` buffer. Stock is not reserved, deducted or assigned to an order batch until payment handling is implemented. Each supplier ships separately. The provisional demo rate is ₹50 per supplier shipment for all accepted addresses, with no free-delivery threshold. Demo tax is 5% on each product line and each shipment fee, rounded half up to the nearest paise before summing. This illustrative rate is for demo use only.
+Checkout rejects unavailable products/offers and insufficient unexpired offer stock, including the offer's `minShelfLifeDays` buffer. Stock is checked at checkout and allocated only on verified capture. Each supplier ships separately. The provisional demo rate is ₹50 per supplier shipment for all accepted addresses, with no free-delivery threshold. Demo tax is 5% on each product line and each shipment fee, rounded half up to the nearest paise before summing. This illustrative rate is for demo use only.
 
 The web app and server share `deliveryPerShipmentPaise` and `demoTaxPercent` in `shared/order-review.mjs`. Rebuild both when changing the rate. Checkout sends the reviewed offer lines (including supplier IDs) plus `deliveryPaise` and `taxPaise`. The server recalculates the charges and rejects stale quotes with HTTP 409 before clearing the cart. New orders and their supplier splits store `subtotalPaise` (products), `deliveryPaise`, `taxPercent`, `deliveryTaxPaise`, `taxPaise` and `totalPaise` (including demo tax). History preserves snapshots, including older records without a delivery charge.
 
@@ -216,10 +218,10 @@ Migrated offers start **inactive**, with **unitsPerPack unset** because the old 
 
 The storefront catalogue supports literal text search across product names, pests, supplier names and pack labels; category, supplier, pest, minimum/maximum pack price and in-stock filters; and sorting by name or lowest matching offer price. Filters compose on the same offer, so supplier and price constraints cannot match two different offers accidentally. In-stock means stock meets that offer's MOQ after expiry/shelf-life exclusion. Filtered catalogue cards show only matching offers. Clear filters restores the complete published catalogue; Refresh catalogue reloads server data. Load failures and empty results have visible messages.
 
-Click a product title or **View details and compare all offers** to open `/products/[id]`. The detail page shows all currently published eligible offers, pack size/price/MOQ/stock comparison, and batch codes/expiry dates. Customers can sign in there, set the exact cart quantity for a selected offer, inspect basket totals and continue to unpaid checkout. The page links back to the storefront for basket editing. Expired/suspended/inactive offers are never made visible by a direct product URL; products with no eligible offers return 404.
+Click a product title or **View details and compare all offers** to open `/products/[id]`. The detail page shows all currently published eligible offers, pack size/price/MOQ/stock comparison, and batch codes/expiry dates. Customers can sign in there, set the exact cart quantity for a selected offer, inspect basket totals and continue to checkout. The page links back to the storefront for basket editing. Expired/suspended/inactive offers are never made visible by a direct product URL; products with no eligible offers return 404.
 
 `GET /api/v1/products` supports `q`, `category`, `supplier` (supplier ID), `pest`, `minPrice`, `maxPrice`, `inStock=true|false`, and `sort=name|price-asc|price-desc`. Prices refer to sale packs, which can contain different quantities. Sorting compares the lowest matching offer price per product. UI and API share filter logic in `shared/catalogue.mjs`. Invalid filters return 400.
 
 Run `node src/verify-catalogue.mjs` from `server/` for filter boundary checks without MongoDB. `node src/verify-offers.js` also verifies API filter combinations and public detail visibility against Atlas.
 
-Payment integration is paused. Newly created real orders remain unpaid, so fulfilment and post-delivery reports cannot be exercised on them until confirmation and batch allocation are integrated. Production hardening also remains pending.
+[Razorpay test checkout](PAYMENTS.md) is opt-in. Without configuration new orders stay unpaid. Test capture assigns eligible batches and enables fulfilment. Live charging is disabled.

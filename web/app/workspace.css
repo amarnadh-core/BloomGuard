@@ -3,6 +3,7 @@
 .category-create small {grid-column:1/-1}
 .category-create input,.photo-editor input {max-width:100%;box-sizing:border-box}
 .photo-editor img {width:100%;max-width:320px;max-height:220px;object-fit:contain;border-radius:9px}
+
 .gallery-row {display:grid;grid-template-columns:minmax(70px,120px) minmax(0,1fr);align-items:start;gap:14px;padding:14px 0;border-top:1px solid #bac8a6}
 .gallery-row label {display:grid;gap:4px;margin:8px 0}
 .gallery-row img {aspect-ratio:1;background:#fff}
@@ -15,6 +16,15 @@
 .gallery-thumbs img {width:100%;height:100%;object-fit:contain;border-radius:6px}
 .product-gallery>p {text-align:center;font-size:14px;overflow-wrap:anywhere}
 @media(max-width:540px){.gallery-row{grid-template-columns:minmax(0,1fr)}.gallery-row img{max-width:110px}}
+
+.payment-panel {padding:18px;margin:16px 0;border:1px solid #adbf9c;border-radius:12px;background:#f4f7eb;color:#183c31;overflow-wrap:anywhere}
+.payment-panel p {margin:8px 0}
+.payment-panel details {margin-top:12px}
+.payment-panel button {min-height:44px;padding:10px 15px;border-radius:24px}
+.payment-panel form,.payment-buttons {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.payment-panel input {max-width:100%;box-sizing:border-box}
+.payment-panel [role=alert] {color:#8e301c}
+
 .product-art .catalogue-photo,.detail-art .catalogue-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f3f2e7}
 .product-art:has(.catalogue-photo) .product-category,.product-art:has(.catalogue-photo) .art-link {z-index:2}
 .product-art:has(.catalogue-photo) .art-index {display:none}

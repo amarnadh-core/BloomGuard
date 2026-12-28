@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { installPayments, paymentSchema, configured } from './payments.js';
 import { resolveOffer, isEligibleOffer, availablePacks } from './offers.js';
 import { installCustomerOperations } from './operations.js';
 import { matchesReview, shipmentTotals, orderTotals, demoTax } from '../../shared/order-review.mjs';
@@ -13,15 +14,19 @@ const Address = mongoose.model('Address', new mongoose.Schema({ owner: { type: m
 const Order = mongoose.model('Order', new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   checkoutKey: { type: String, required: true },
+  payment: paymentSchema,
   status: { type: String, default: 'PENDING_PAYMENT', enum: ['PENDING_PAYMENT', 'CANCELLED', 'CONFIRMED', 'PROCESSING', 'PARTIALLY_SHIPPED', 'SHIPPED', 'DELIVERED'] },
   cancelledAt: Date, cancellationReason: String,
   address: new mongoose.Schema(addressFields, { _id: false }),
   currency: { type: String, default: 'INR' }, subtotalPaise: Number, deliveryPaise: Number, deliveryTaxPaise: Number, taxPercent: Number, taxPaise: Number, totalPaise: Number,
   splits: [{ supplierId: mongoose.Schema.Types.ObjectId, supplier: String, status: { type: String, default: 'PENDING_PAYMENT', enum: ['PENDING_PAYMENT', 'CANCELLED', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED'] }, subtotalPaise: Number, deliveryPaise: Number, deliveryTaxPaise: Number, taxPercent: Number, taxPaise: Number, totalPaise: Number,
     carrier: String, trackingNumber: String, shippedAt: Date, deliveredAt: Date,
-    items: [{ offerId: mongoose.Schema.Types.ObjectId, unitsPerPack: Number, outputUnit: String, productId: mongoose.Schema.Types.ObjectId, name: String, category: String, batchId: String, packLabel: String, quantity: Number, unitPricePaise: Number, taxPaise: Number, totalPaise: Number }] }]
+    items: [{ offerId: mongoose.Schema.Types.ObjectId, unitsPerPack: Number, outputUnit: String, productId: mongoose.Schema.Types.ObjectId, name: String, category: String, batchId: String, allocations: [{ _id: false, batch: mongoose.Schema.Types.ObjectId, code: String, quantity: Number }], packLabel: String, quantity: Number, unitPricePaise: Number, taxPaise: Number, totalPaise: Number }] }]
 }, { timestamps: true, optimisticConcurrency: true }));
 Order.schema.index({ owner: 1, checkoutKey: 1 }, { unique: true });
+for (const key of ['gatewayOrderId', 'paymentId', 'refundId']) {
+  Order.schema.index({ ['payment.' + key]: 1 }, { unique: true, sparse: true });
+}
 
 function fail(status, message) { return Object.assign(new Error(message), { status }); }
 function readAddress(body) {
@@ -41,6 +46,7 @@ export function installOrders(app, requireAuth, requireRole) {
   });
   const route = fn => async (req, res, next) => { try { await fn(req, res); } catch (error) { if (error.status || error.name === 'ValidationError') return res.status(error.status || 400).json({ error: { message: error.message } }); next(error); } };
   installCustomerOperations(app);
+  installPayments(app, Order);
   app.get('/api/v1/addresses', route(async (req, res) => res.json({ data: await Address.find({ owner: req.auth.sub }).sort({ createdAt: -1 }) })));
   app.post('/api/v1/addresses', route(async (req, res) => res.status(201).json({ data: await Address.create({ ...readAddress(req.body), owner: req.auth.sub }) })));
   app.put('/api/v1/addresses/:id', route(async (req, res) => {
@@ -57,7 +63,7 @@ export function installOrders(app, requireAuth, requireRole) {
     const data = await Address.findOneAndDelete({ _id: req.params.id, owner: req.auth.sub });
     if (!data) throw fail(404, 'Address not found.'); res.json({ ok: true });
   }));
-  app.get('/api/v1/orders', route(async (req, res) => res.json({ data: await Order.find({ owner: req.auth.sub }).sort({ createdAt: -1 }).limit(100) })));
+  app.get('/api/v1/orders', route(async (req, res) => res.json({ paymentsEnabled: configured(), data: await Order.find({ owner: req.auth.sub }).sort({ createdAt: -1 }).limit(100) })));
   app.get('/api/v1/orders/:id', route(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw fail(400, 'Invalid order ID.');
     const data = await Order.findOne({ _id: req.params.id, owner: req.auth.sub });
@@ -98,6 +104,7 @@ export function installOrders(app, requireAuth, requireRole) {
           throw fail(409, 'Your basket, supplier, delivery fee, tax or prices changed. Refresh your basket and review it again.');
         }
 
+        if (configured() && totals.totalPaise < 100) throw fail(409, 'Razorpay requires at least ₹1.');
         const snapshot = Object.fromEntries(Object.keys(addressFields).map(key => [key, address[key]]));
         [result] = await Order.create([{ owner: req.auth.sub, checkoutKey, address: snapshot, splits, ...totals }], { session });
         cart.items = []; await cart.save({ session });

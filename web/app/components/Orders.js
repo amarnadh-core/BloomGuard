@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import OrderActions from './OrderActions';
 import Dialog from './Dialog';
+import PaymentPanel from './PaymentPanel';
 import { money, OrderPricing, ShipmentPricing } from './ShipmentPricing';
 import { reviewBasket, deliveryPerShipmentPaise } from '../../../shared/order-review.mjs';
 
@@ -26,6 +27,8 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
   const blocked = !cart.length || cart.some(item => item.unavailable || item.quantity > item.availablePacks || item.quantity < item.minOrderQuantity);
   const [addresses, setAddresses] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [selected, setSelected] = useState('');
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
@@ -35,6 +38,7 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
     const response = await fetch(`${api}/api/v1${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
     const payload = await response.json();
     if (!response.ok) throw Object.assign(new Error(payload.error?.message || 'Request failed.'), { status: response.status });
+    if (path === '/orders') setPaymentsEnabled(payload.paymentsEnabled === true);
     return payload.data;
   }
   async function refresh() {
@@ -72,11 +76,11 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
         throw err;
       }
       key.current = null;
-      await onCreated(order); await refresh();
+      await onCreated(order, paymentsEnabled); await refresh();
     });
   }
-  return <Dialog onClose={onClose} label={checkout ? 'Delivery and order review' : 'Addresses and orders'}><section className="basket order-panel">
-    <button onClick={onClose} disabled={busy}>Close</button>
+  return <Dialog onClose={paying ? () => {} : onClose} label={checkout ? 'Delivery and order review' : 'Addresses and orders'}><section className="basket order-panel">
+    <button onClick={onClose} disabled={busy || paying}>Close</button>
     <h2 id="orders-title">{checkout ? 'Delivery and order review' : 'Addresses and orders'}</h2>
     {error && !stale && <p role="alert">{error}</p>}{busy && <p role="status">Please wait…</p>}
     <h3>Delivery addresses</h3>
@@ -101,7 +105,7 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
         <ShipmentPricing shipment={group} />
       </section>)}
       <OrderPricing order={review} />
-      <p>Each supplier ships separately. Demo delivery costs {money(deliveryPerShipmentPaise)} per shipment, regardless of pack count. Demo tax applies to products and delivery. This order stays unpaid.</p>
+      <p>Each supplier ships separately. Demo delivery costs {money(deliveryPerShipmentPaise)} per shipment, regardless of pack count. Demo tax applies to products and delivery. {paymentsEnabled ? 'Save the order, then use Razorpay test checkout. No real money will be charged.' : 'This order stays unpaid.'}</p>
       {blocked && <p role="alert">Review your basket for unavailable items or incorrect quantities before ordering.</p>}
       {!selected && !busy && <p>Select or add a delivery address to continue.</p>}
       {stale && error && <p role="alert">{error}</p>}
@@ -115,7 +119,7 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
           ? 'Basket refreshed. Check pack sizes and quantities before ordering.'
           : <>Order total changed from <strong>{money(previousTotal)}</strong> to <strong>{money(review.totalPaise)}</strong>. Review the new prices and quantities before ordering.</>}
       </p>}
-      <button className="primary-btn" disabled={busy || !selected || !!editing || blocked || stale} onClick={placeOrder}>Create unpaid order</button>
+      <button className="primary-btn" disabled={busy || !selected || !!editing || blocked || stale} onClick={placeOrder}>{paymentsEnabled ? 'Save order and review payment' : 'Create unpaid order'}</button>
     </section>}
     <h3>Order history</h3>
     {!busy && !orders.length && <p>No orders yet.</p>}
@@ -135,8 +139,10 @@ export default function Orders({ api, token, checkout, cart = [], onClose, onCre
         </li>)}</ul>
         <ShipmentPricing shipment={split} />
       </section>)}
-      <OrderPricing order={order} />{order.status === 'PENDING_PAYMENT' && <p>Payment pending. Delivery is not confirmed.</p>}
-      <OrderActions order={order} request={request} refresh={refresh} />
+      <OrderPricing order={order} />{!paymentsEnabled && order.status === 'PENDING_PAYMENT' && <p>Payment pending. Delivery is not confirmed.</p>}
+      <PaymentPanel order={order} enabled={paymentsEnabled} request={request} refresh={refresh}
+        disabled={busy || paying} onBusy={setPaying} />
+      {!paying && <OrderActions order={order} request={request} refresh={refresh} />}
     </article>)}
   </section></Dialog>;
 }

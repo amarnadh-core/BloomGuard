@@ -6,7 +6,7 @@ Run `npm run progress` for current totals. Each ID counts once, regardless of ef
 
 ## Next milestone
 
-**E03 production readiness.** Demo backup exception recorded. [Provider checks](READINESS.md) are paused. Test alert and payment remain on hold. F06 document rules are implemented. Legal sign-off is on hold. Keep [special cases](FOLLOW_UPS.md) separate.
+**E03 production readiness.** Demo backup exception recorded. [Provider checks](READINESS.md) are paused. [Razorpay](PAYMENTS.md) test integration is in progress. The test alert remains on hold. F06 document rules are implemented. Legal sign-off is on hold. Keep [special cases](FOLLOW_UPS.md) separate.
 
 ## Implemented workflows
 
@@ -83,13 +83,16 @@ Production follow-up for F03–F05 includes delivery-partner rates, approved tax
   - [x] Signed-in customer and admin checks passed against the demo frontend and API. See [live evidence](READINESS.md).
   - [x] [Isolated rollback and roll-forward](READINESS.md) passed with both roles and the same fictional orders.
 
-## Payment on hold
+## Razorpay checkout in progress
 
-Resume only when the project owner explicitly lifts the hold. Demo fixtures must never confirm a real payment.
+Owner resumed payment development. [Razorpay test setup](PAYMENTS.md) is ready for provider testing. Demo fixtures must never confirm a real payment.
 
-- [ ] P01 [HOLD] Gateway checkout — verify success, failure and cancellation in a provider sandbox using the saved order total.
-- [ ] P02 [HOLD] Payment confirmation — verify signed notifications, reject invalid events and handle retries without duplicate stock allocation or dispatch.
-- [ ] P03 [HOLD] Financial aftercare — approve paid cancellation and refund rules, reconcile test transactions and verify customer and admin histories.
+- [ ] P01 Gateway checkout — verify success, failure and cancellation in a provider sandbox using the saved order total.
+  - [x] Saved order amount, hosted checkout handoff, dismissal and retry passed with local doubles on desktop and mobile.
+- [ ] P02 Payment confirmation — verify signed notifications, reject invalid events and handle retries without duplicate stock allocation or dispatch.
+  - [x] Local simulator covered signatures, retries, webhook and callback races, stock allocation and late capture. Provider test events still pending.
+- [ ] P03 Financial aftercare — approve paid cancellation and refund rules, reconcile test transactions and verify customer and admin histories.
+  - [x] Implemented test-mode full refunds before packing, payment timelines and status refresh. Final business policy and provider verification remain open.
 
 ## Update rules
 
@@ -110,3 +113,4 @@ Resume only when the project owner explicitly lifts the hold. Demo fixtures must
 | v2 · 2026-12-26 | F07 replacement, retirement and audit walkthrough passed. E02 started. | 22/25 (88.0%) | 22/28 (78.6%) | P01–P03 |
 | v2 · 2026-12-26 | E02 required check enforced on main. GitHub blocked PR #1. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |
 | v2 · 2026-12-26 | E03 recovery, isolated rollback and live signed-in checks passed. Production evidence still open. | 23/25 (92.0%) | 23/28 (82.1%) | P01–P03 |
+| v2 · 2026-12-28 | P01–P03 resumed at owner request. Local Razorpay simulation passed. Provider sandbox and refund policy pending. | 23/28 (82.1%) | 23/28 (82.1%) | None |

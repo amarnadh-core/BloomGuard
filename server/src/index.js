@@ -33,6 +33,8 @@ app.use('/api/v1', async (_req, res, next) => {
   try { await connectDatabase(); next(); }
   catch { res.status(503).json({ error: { message: 'Database is temporarily unavailable.' } }); }
 });
+// Preserve the exact signed bytes before the JSON parser runs.
+app.post('/api/v1/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '256kb', inflate: false }));
 const json = express.json({ limit: '1mb' });
 app.use((req, res, next) => {
   const fileForm = (['POST', 'PUT'].includes(req.method) && /^\/api\/v1\/admin\/products(?:\/[^/]+)?\/?$/i.test(req.path)) ||
