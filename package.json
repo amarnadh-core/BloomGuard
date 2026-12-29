@@ -7,6 +7,7 @@
     "progress": "node scripts/progress.mjs",
     "test": "node --test tests/*.test.mjs server/src/verify-catalogue.mjs",
     "test:demo": "playwright test --config playwright.demo.config.js",
+    "test:payments": "node scripts/test-payments.mjs",
     "test:integration": "node --test server/src/demo.integration.mjs",
     "test:advisory": "node server/src/verify-advisory.js",
     "test:e2e": "playwright test",

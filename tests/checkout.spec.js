@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 // Each browser context gets its own fictional supplier offers and basket.
-async function mockShop(page, { extra = [], changedPrice = false, refreshFailure = false, shortage = false } = {}) {
+async function mockShop(page, { payments = false, extra = [], changedPrice = false, refreshFailure = false, shortage = false } = {}) {
   const offers = [
     { _id: 'a', supplier: 'Meadow', price: 450, unitsPerPack: 5 },
     { _id: 'b', supplier: 'Canopy', price: 790, unitsPerPack: 10 }
@@ -73,6 +73,18 @@ async function mockShop(page, { extra = [], changedPrice = false, refreshFailure
       basket.clear();
       return send(orders[0]);
     }
+    if (payments && path === '/orders') return route.fulfill({ json: { paymentsEnabled: true, data: orders } });
+    if (payments && path === '/orders/test-order/payment') {
+      return send({ key: 'rzp_test_demo', order_id: 'order_demo', receipt: 'test-order', amount: orders[0].totalPaise, currency: 'INR' });
+    }
+    if (payments && path === '/orders/test-order/payment/verify') {
+      expect(req.postDataJSON().razorpay_payment_id).toBe('pay_demo');
+      orders[0].status = 'CONFIRMED';
+      orders[0].payment = { state: 'CAPTURED', gatewayOrderId: 'order_demo', paymentId: 'pay_demo', amount: orders[0].totalPaise };
+      orders[0].splits.forEach(split => { split.status = 'CONFIRMED'; });
+      return send(orders[0]);
+    }
+    if (payments && path === '/orders/test-order/payment/sync') return send(orders[0]);
     if (path === '/orders' && orders.length) {
       const prior = { ...orders[0], _id: 'historic', deliveryPaise: undefined, taxPaise: undefined, totalPaise: undefined,
         splits: orders[0].splits.map(split => ({ ...split, deliveryPaise: undefined, taxPaise: undefined, totalPaise: undefined })) };
@@ -101,7 +113,7 @@ test('a newly listed category filters the shop and the card displays the product
   await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBe(40);
 });
 
-async function openReview(page) {
+async function openReview(page, payments = false) {
   const button = name => page.getByRole('button', { name, exact: true });
   await page.goto('/');
   await button('My account').click();
@@ -117,7 +129,7 @@ async function openReview(page) {
   await button('Basket 3').click();
   await expect(page.getByRole('heading', { name: '2 line items' })).toBeVisible();
   await page.getByRole('button', { name: /Continue to checkout/ }).click();
-  const create = button('Create unpaid order');
+  const create = button(payments ? 'Save order and review payment' : 'Create unpaid order');
   await expect(create).toBeDisabled();
   await button('Add address').click();
   const address = {
@@ -136,6 +148,32 @@ async function openReview(page) {
   for (const amount of ['₹900.00', '₹790.00', '₹1,690.00', '₹997.50', '₹882.00', '₹89.50', '₹100.00', '₹1,879.50']) await expect(dialog).toContainText(amount);
   return { create, dialog };
 }
+
+test('Razorpay dismissal and retry reuse one saved order and restore the dialog', async ({ page }) => {
+  const submissions = await mockShop(page, { payments: true });
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript', body: `
+      window.Razorpay = class {
+        constructor(options) { this.options = options; }
+        on() {}
+        open() {
+          if (document.querySelector('dialog[open]')) throw Error('Checkout is covered');
+          if (this.options.amount !== 187950) throw Error('Unexpected amount');
+          if (!window.dismissed) { window.dismissed = true; this.options.modal.ondismiss(); }
+          else this.options.handler({ razorpay_order_id: this.options.order_id, razorpay_payment_id: 'pay_demo', razorpay_signature: 'fictional' });
+        }
+      };`
+  }));
+  const { create, dialog } = await openReview(page, true);
+  await create.click();
+  const pay = dialog.getByRole('button', { name: /with Razorpay/ });
+  await pay.click();
+  await expect(dialog).toContainText('Checkout closed');
+  await pay.click();
+  await expect(dialog).toContainText('Payment received');
+  await expect(pay).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+});
 
 test('signed-in customer reviews two suppliers and creates one unpaid order', async ({ page }) => {
   const submissions = await mockShop(page);

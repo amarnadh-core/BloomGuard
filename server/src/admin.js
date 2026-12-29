@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { installAdminPayments } from './payments.js';
 import { categoryList, closeCategory, lockCategories, createCategory, renameCategory, photoInput, setPhoto, sendPhoto } from './product-library.js';
 import { parseFiles } from './attachments.js';
 import { installSuppliers } from './suppliers.js';
@@ -77,6 +78,7 @@ export function installAdmin(app, requireAuth, requireRole) {
     if (!id || ![product?.photo, ...(product?.additionalPhotos || [])].some(row => String(row?.id) === String(id))) return res.sendStatus(404);
     await sendPhoto(res, id);
   }));
+  installAdminPayments(app);
   installSuppliers(app); installAdvisory(app); installAdminContent(app); installAdminOperations(app); installAdminOffers(app);
   app.get('/api/v1/admin/products', route(async (_req, res) => res.json({ data: await mongoose.model('Product').find().select('name category photo additionalPhotos outputUnit targetPests active __v').sort({ createdAt: -1 }).limit(200) })));
   app.get('/api/v1/admin/audit', route(async (_req, res) => res.json({ data: await AuditLog.find().sort({ createdAt: -1 }).limit(100) })));

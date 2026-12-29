@@ -195,11 +195,11 @@ export default function Home() {
         if (sessionRef.current === session) setCart(items);
       }}
       checkout={ordersOpen === 'checkout'} onClose={() => setOrdersOpen(null)}
-      onCreated={() => {
+      onCreated={(_order, paymentsEnabled) => {
         if (sessionRef.current !== session) return;
         setCart([]);
         setOrdersOpen('history');
-        notify('Unpaid order created. Payment is pending.');
+        notify(paymentsEnabled ? 'Order saved. Continue with Razorpay test checkout below.' : 'Unpaid order created. Payment is pending.');
       }} />}
     {notice && !basketOpen && <div className="toast" role="status"><span aria-hidden="true">i</span>{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
   </main>;

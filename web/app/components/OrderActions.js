@@ -29,8 +29,8 @@ export default function OrderActions({ order, request, refresh }) {
   return <section>
     {error && <p role="alert">{error}</p>}
     {order.status === 'CANCELLED' && <p>Cancelled: {order.cancellationReason}</p>}
-    {order.status === 'PENDING_PAYMENT' && <button disabled={busy} onClick={() => setCancelOpen(!cancelOpen)}>Cancel unpaid order</button>}
-    {cancelOpen && order.status === 'PENDING_PAYMENT' && <form onSubmit={event => { event.preventDefault(); const reason = new FormData(event.currentTarget).get('reason'); run(async () => { await request(`/orders/${order._id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }); setCancelOpen(false); await refresh(); }); }}>
+    {order.status === 'PENDING_PAYMENT' && order.payment?.state !== 'AUTHORIZED' && !order.payment?.paymentId && <button disabled={busy} onClick={() => setCancelOpen(!cancelOpen)}>Cancel unpaid order</button>}
+    {cancelOpen && order.status === 'PENDING_PAYMENT' && order.payment?.state !== 'AUTHORIZED' && !order.payment?.paymentId && <form onSubmit={event => { event.preventDefault(); const reason = new FormData(event.currentTarget).get('reason'); run(async () => { await request(`/orders/${order._id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }); setCancelOpen(false); await refresh(); }); }}>
       <label>Cancellation reason <input name="reason" required maxLength={500} /></label><button disabled={busy}>Confirm cancellation</button><button type="button" disabled={busy} onClick={() => setCancelOpen(false)}>Keep order</button>
     </form>}
     {now && unreported.map(split => {

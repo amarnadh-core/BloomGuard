@@ -43,6 +43,7 @@ export function installCustomerOperations(app) {
       const order = await mongoose.model('Order').findOne({ _id: req.params.id, owner: req.auth.sub }).session(session);
       if (!order) throw fail(404, 'Order not found.');
       if (order.status === 'CANCELLED') { result = order; return; }
+      if (order.payment?.state === 'AUTHORIZED' || order.payment?.paymentId) throw fail(409, 'Payment is under review. Check its status before cancelling.');
       if (order.status !== 'PENDING_PAYMENT' || order.splits.some(split => split.status !== 'PENDING_PAYMENT')) throw fail(409, 'Only unpaid pending orders can be cancelled here.');
       const before = order.toObject();
       order.status = 'CANCELLED'; order.cancelledAt = new Date(); order.cancellationReason = reason;
@@ -99,6 +100,7 @@ export function installAdminOperations(app) {
       const order = await mongoose.model('Order').findById(req.params.id).session(session);
       if (!order) throw fail(404, 'Order not found.');
       if (order.__v !== b.version) throw fail(409, 'Order changed. Refresh before retrying.');
+      if (order.payment && order.payment.state !== 'CAPTURED') throw fail(409, 'Payment or refund review blocks fulfilment.');
       if (['PENDING_PAYMENT', 'CANCELLED'].includes(order.status)) throw fail(409, 'Payment confirmation is required before fulfilment.');
       const split = order.splits.id(req.params.split);
       if (!split) throw fail(404, 'Shipment not found.');
