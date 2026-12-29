@@ -149,6 +149,35 @@ async function openReview(page, payments = false) {
   return { create, dialog };
 }
 
+test('Razorpay history explains refund steps and cancelled unpaid orders', async ({ page }) => {
+  await mockShop(page, { payments: true });
+  const base = { status: 'CANCELLED', splits: [], createdAt: new Date().toISOString(), totalPaise: 31395,
+    subtotalPaise: 24900, deliveryPaise: 5000, deliveryTaxPaise: 250, taxPaise: 1495, taxPercent: 5 };
+  const at = base.createdAt;
+  await page.route('**/api/v1/orders', route => route.fulfill({ json: { paymentsEnabled: true, data: [
+    { ...base, _id: 'dismissed', payment: { state: 'OPEN', gatewayOrderId: 'order_closed' } },
+    { ...base, _id: 'returned', payment: { state: 'REFUNDED', paymentId: 'pay_example', amount: 31395,
+      refundId: 'rfnd_test', refunded: 31395, history: [
+        { state: 'REFUND_PENDING', source: 'ADMIN', at }, { state: 'REFUND_PENDING', source: 'RAZORPAY', at },
+        { state: 'REFUNDED', source: 'WEBHOOK', at }
+      ] } }
+  ] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'My account', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill('buyer@example.invalid');
+  await page.getByLabel('Password', { exact: true }).fill('fictional-test-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'My orders', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Order cancelled. No payment confirmed.');
+  await expect(dialog).not.toContainText('Payment pending');
+  await expect(dialog.getByRole('button', { name: /with Razorpay/ })).toHaveCount(0);
+  await dialog.getByText('Payment history').click();
+  await expect(dialog.getByText(/Refund requested/)).toBeVisible();
+  await expect(dialog.getByText(/Razorpay accepted the refund request/)).toBeVisible();
+  await expect(dialog).toContainText('Refunded ₹313.95');
+});
+
 test('Razorpay dismissal and retry reuse one saved order and restore the dialog', async ({ page }) => {
   const submissions = await mockShop(page, { payments: true });
   await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({

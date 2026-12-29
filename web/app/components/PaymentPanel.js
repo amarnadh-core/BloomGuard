@@ -11,6 +11,13 @@ const labels = {
   REFUNDED: 'Refund completed', REVIEW: 'Payment needs review. Contact support before making another payment.'
 };
 
+function historyLabel(event) {
+  if (event.state === 'REFUND_PENDING') {
+    return event.source === 'ADMIN' ? 'Refund requested' : 'Razorpay accepted the refund request';
+  }
+  return event.state.replaceAll('_', ' ');
+}
+
 export default function PaymentPanel({ order, enabled, admin = false, request, refresh, disabled, onBusy }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -18,6 +25,8 @@ export default function PaymentPanel({ order, enabled, admin = false, request, r
   const [refund, setRefund] = useState(false);
   const payment = order.payment;
   const pending = order.status === 'PENDING_PAYMENT';
+  const cancelledUnpaid = order.status === 'CANCELLED' && ['OPEN', 'FAILED'].includes(payment?.state);
+  const label = cancelledUnpaid ? 'Order cancelled. No payment confirmed.' : labels[payment?.state || 'OPEN'];
   const path = '/orders/' + order._id + '/payment';
   if (!payment && (!pending || !enabled || admin)) return null;
   const canPay = !admin && pending && enabled && !payment?.paymentId && payment?.state !== 'AUTHORIZED';
@@ -57,7 +66,7 @@ export default function PaymentPanel({ order, enabled, admin = false, request, r
   }
   return <section className="payment-panel" aria-label="Razorpay test payment">
     <strong>Razorpay · Test mode</strong>
-    <p>No real money moves. {labels[payment?.state || 'OPEN']}</p>
+    <p>No real money moves. {label}</p>
     {payment?.paymentId && <p>Payment {payment.paymentId} · {money(payment.amount)}</p>}
     {payment?.refundId && <p>Refund {payment.refundId}</p>}
     {!!payment?.refunded && <p>Refunded {money(payment.refunded)}</p>}
@@ -65,7 +74,7 @@ export default function PaymentPanel({ order, enabled, admin = false, request, r
     {admin && payment?.reason && <p>Refund reason · {payment.reason}</p>}
     {admin && payment?.stockReview && <p role="alert">Check the original batches before returning stock.</p>}
     {error && <p role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && !cancelledUnpaid && <p role="status">{message}</p>}
     {busy && <p role="status">Checking with Razorpay…</p>}
     <div className="payment-buttons">
       {canPay && <button className="primary-btn" disabled={busy || disabled} onClick={pay}>
@@ -73,8 +82,8 @@ export default function PaymentPanel({ order, enabled, admin = false, request, r
       </button>}
       {payment?.gatewayOrderId && payment.state !== 'REFUNDED' &&
         <button disabled={busy || disabled} onClick={() => perform(async () => {
-          const latest = await request(path + '/sync', { method: 'POST' });
-          setMessage(labels[latest.payment?.state] || 'No payment found yet.');
+          await request(path + '/sync', { method: 'POST' });
+          setMessage('Payment status checked.');
         })}>Check payment status</button>}
       {canRefund && <button disabled={busy} onClick={() => setRefund(!refund)}>
         {payment.state === 'REFUND_PENDING' ? 'Retry refund request' : 'Cancel and refund'}
@@ -92,7 +101,7 @@ export default function PaymentPanel({ order, enabled, admin = false, request, r
       <button disabled={busy}>Confirm full test refund of {money(order.totalPaise)}</button>
     </form>}
     {payment?.history?.length > 0 && <details><summary>Payment history</summary>
-      <ul>{payment.history.map((event, i) => <li key={i}>{event.state.replaceAll('_', ' ')} · {new Date(event.at).toISOString().slice(0, 16).replace('T', ' ')} UTC</li>)}</ul>
+      <ul>{payment.history.map((event, i) => <li key={i}>{historyLabel(event)} · {new Date(event.at).toISOString().slice(0, 16).replace('T', ' ')} UTC</li>)}</ul>
     </details>}
   </section>;
 }
